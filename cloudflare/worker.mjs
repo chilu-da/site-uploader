@@ -51,8 +51,11 @@ async function readLimited(req,limit){const rd=req.body?.getReader();if(!rd)thro
 async function listRows(env){const rows=[];let cursor;do{const page=await env.SITES.list({prefix:'site:',limit:1000,...(cursor?{cursor}:{})});for(const k of page.keys){if(active(k.metadata))rows.push(k.metadata)}cursor=page.list_complete?null:page.cursor}while(cursor);return rows}
 async function deleteRow(env,row){await env.SITES.delete(metaKey(row.id));for(let i=0;i<row.files.length;i+=12)await Promise.all(row.files.slice(i,i+12).map(p=>env.SITES.delete(key(row.id,p))))}
 async function admin(req,env){const u=new URL(req.url);if(!u.pathname.startsWith('/api/')){if(req.method!=='GET'&&req.method!=='HEAD')return fail('許可されていない操作です。',405);const asset=await env.ASSETS.fetch(req);const headers=new Headers(asset.headers);headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");headers.set('X-Frame-Options','DENY');return new Response(asset.body,{status:asset.status,headers})}
- if(!env.ADMIN_TOKEN)return fail('管理キーが設定されていません。',503);
- if(req.headers.get('Authorization')!==`Bearer ${env.ADMIN_TOKEN}`||req.headers.get('X-Uploader-Request')!=='1')return fail('管理キーを確認してください。',401);
+ if(!env.ADMIN_TOKEN&&!env.ADMIN_TOKEN_SHA256)return fail('管理キーが設定されていません。',503);
+ const authorization=req.headers.get('Authorization')||'',provided=authorization.startsWith('Bearer ')?authorization.slice(7):'';
+ let authorized=!!env.ADMIN_TOKEN&&provided===env.ADMIN_TOKEN;
+ if(!authorized&&provided&&env.ADMIN_TOKEN_SHA256){const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(provided));const hex=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');authorized=hex===env.ADMIN_TOKEN_SHA256;}
+ if(!authorized||req.headers.get('X-Uploader-Request')!=='1')return fail('管理キーを確認してください。',401);
  if(req.headers.get('Origin')&&req.headers.get('Origin')!==u.origin)return fail('管理画面から操作してください。',403);
  if(u.pathname==='/api/sites'&&req.method==='GET'){const rows=await listRows(env);return json({sites:rows.sort((a,b)=>b.created.localeCompare(a.created)).map(r=>asPublic(r,env)),maxUpload:MAX_UPLOAD})}
  if(u.pathname==='/api/sites'&&req.method==='POST'){
