@@ -4,6 +4,7 @@ import argparse
 import contextlib
 import datetime as dt
 import io
+import hashlib
 import json
 import mimetypes
 import os
@@ -147,6 +148,7 @@ class Store:
         self.lock = threading.RLock()
         with self.connect() as db:
             db.execute('CREATE TABLE IF NOT EXISTS sites (id TEXT PRIMARY KEY, name TEXT, size INTEGER, created REAL, expires REAL, entry TEXT, spa INTEGER)')
+            if not any(r['name']=='owner' for r in db.execute('PRAGMA table_info(sites)')): db.execute('ALTER TABLE sites ADD COLUMN owner TEXT')
         self.purge()
 
     @contextlib.contextmanager
@@ -171,24 +173,25 @@ class Store:
                 shutil.rmtree(self.sites / r['id'], ignore_errors=True)
             db.execute('DELETE FROM sites WHERE expires <= ?', (cutoff,))
 
-    def list(self):
+    def list(self, owner=None):
         self.purge()
         with self.connect() as db:
-            return [self.serialize(r) for r in db.execute('SELECT * FROM sites WHERE expires > ? ORDER BY created DESC', (time.time(),))]
+            rows=db.execute('SELECT * FROM sites WHERE expires > ? ORDER BY created DESC', (time.time(),))
+            return [self.serialize(r) for r in rows if owner is None or r['owner']==owner]
 
     def get(self, ident):
         if not ID_RE.fullmatch(ident): return None
         with self.connect() as db:
             return db.execute('SELECT * FROM sites WHERE id = ? AND expires > ?', (ident, time.time())).fetchone()
 
-    def delete(self, ident):
+    def delete(self, ident, owner=None):
         if not ID_RE.fullmatch(ident): return False
         with self.lock, self.connect() as db:
-            result = db.execute('DELETE FROM sites WHERE id = ?', (ident,))
-            shutil.rmtree(self.sites / ident, ignore_errors=True)
+            result = db.execute('DELETE FROM sites WHERE id = ?', (ident,)) if owner is None else db.execute('DELETE FROM sites WHERE id = ? AND owner = ?', (ident,owner))
+            if result.rowcount: shutil.rmtree(self.sites / ident, ignore_errors=True)
             return result.rowcount > 0
 
-    def add(self, name, days, spa, source, size):
+    def add(self, name, days, spa, source, size, owner=None):
         name = Path(name.replace('\\', '/')).name[:240]
         if not name or Path(name).suffix.lower() not in {'.html', '.htm', '.zip'}:
             raise UploadError('HTMLまたはZIPファイルを選んでください。')
@@ -214,7 +217,7 @@ class Store:
                     raise UploadError('保存容量の上限に達しました。不要なサイトを削除してください。')
                 shutil.move(str(root), self.sites / ident)
                 try:
-                    db.execute('INSERT INTO sites VALUES (?, ?, ?, ?, ?, ?, ?)', (ident, name, stored_size, created, expires, entry, int(spa)))
+                    db.execute('INSERT INTO sites (id,name,size,created,expires,entry,spa,owner) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', (ident, name, stored_size, created, expires, entry, int(spa), owner))
                 except Exception:
                     shutil.rmtree(self.sites / ident, ignore_errors=True)
                     raise
@@ -258,16 +261,24 @@ class Admin(Base):
     def do_GET(self):
         if not self.valid_host(): return self.json(403, {'error':'管理画面はこの端末で開いてください。'})
         path = urlparse(self.path).path
-        if path == '/api/sites': return self.json(200, {'sites':self.server.store.list(), 'maxUpload':MAX_UPLOAD, 'subdomain':bool(self.server.store.url_template), 'publicBase':self.server.store.base_url})
+        if path == '/api/sites':
+            owner=self.owner()
+            if not owner or not self.can_write(): return self.json(400, {'error':'ページを開き直してください。'})
+            return self.json(200, {'sites':self.server.store.list(owner), 'maxUpload':MAX_UPLOAD, 'subdomain':bool(self.server.store.url_template), 'publicBase':self.server.store.base_url})
         files = {'/':'index.html', '/index.html':'index.html', '/style.css':'style.css', '/app.js':'app.js'}
         if path in files:
             return self.file(WEB / files[path], {'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'", 'X-Frame-Options':'DENY'})
         self.json(404, {'error':'ページが見つかりません。'})
+    def owner(self):
+        token=self.headers.get('X-Uploader-Owner', '')
+        return hashlib.sha256(token.encode()).hexdigest() if re.fullmatch(r'[a-f0-9]{64}', token) else None
     def can_write(self):
         return self.valid_host() and self.headers.get('X-Uploader-Request') == '1' and self.headers.get('Sec-Fetch-Site', 'same-origin') in {'same-origin', 'none'}
     def do_POST(self):
         if not self.can_write():
             self.close_connection=True; return self.json(403, {'error':'管理画面から操作してください。'})
+        owner=self.owner()
+        if not owner: return self.json(400, {'error':'ページを開き直してください。'})
         parsed = urlparse(self.path)
         if parsed.path != '/api/sites': return self.json(404, {'error':'ページが見つかりません。'})
         try:
@@ -285,7 +296,7 @@ class Admin(Base):
                     if not chunk: raise UploadError('アップロードが中断されました。')
                     f.write(chunk); remaining -= len(chunk)
                 f.seek(0)
-                result = self.server.store.add(name, days, spa, f, length)
+                result = self.server.store.add(name, days, spa, f, length, owner)
             self.json(201, {'site':result})
         except (UploadError, ValueError) as exc:
             self.close_connection=True; self.json(400, {'error':str(exc) if isinstance(exc, UploadError) else '公開期間を確認してください。'})
@@ -295,7 +306,9 @@ class Admin(Base):
         if not self.can_write(): return self.json(403, {'error':'管理画面から操作してください。'})
         match = re.fullmatch(r'/api/sites/([a-f0-9]{20})', urlparse(self.path).path)
         if not match: return self.json(404, {'error':'サイトが見つかりません。'})
-        if not self.server.store.delete(match[1]): return self.json(404, {'error':'サイトはすでに削除されています。'})
+        owner=self.owner()
+        if not owner: return self.json(400, {'error':'ページを開き直してください。'})
+        if not self.server.store.delete(match[1],owner): return self.json(404, {'error':'サイトはすでに削除されています。'})
         self.json(200, {'deleted':True})
 
 class Content(Base):

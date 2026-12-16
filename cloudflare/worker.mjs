@@ -51,23 +51,22 @@ async function readLimited(req,limit){const rd=req.body?.getReader();if(!rd)thro
 async function listRows(env){const rows=[];let cursor;do{const page=await env.SITES.list({prefix:'site:',limit:1000,...(cursor?{cursor}:{})});for(const k of page.keys){if(active(k.metadata))rows.push(k.metadata)}cursor=page.list_complete?null:page.cursor}while(cursor);return rows}
 async function deleteRow(env,row){await env.SITES.delete(metaKey(row.id));for(let i=0;i<row.files.length;i+=12)await Promise.all(row.files.slice(i,i+12).map(p=>env.SITES.delete(key(row.id,p))))}
 async function admin(req,env){const u=new URL(req.url);if(!u.pathname.startsWith('/api/')){if(req.method!=='GET'&&req.method!=='HEAD')return fail('許可されていない操作です。',405);const asset=await env.ASSETS.fetch(req);const headers=new Headers(asset.headers);headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");headers.set('X-Frame-Options','DENY');return new Response(asset.body,{status:asset.status,headers})}
- if(!env.ADMIN_TOKEN&&!env.ADMIN_TOKEN_SHA256)return fail('管理キーが設定されていません。',503);
- const authorization=req.headers.get('Authorization')||'',provided=authorization.startsWith('Bearer ')?authorization.slice(7):'';
- let authorized=!!env.ADMIN_TOKEN&&provided===env.ADMIN_TOKEN;
- if(!authorized&&provided&&env.ADMIN_TOKEN_SHA256){const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(provided));const hex=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');authorized=hex===env.ADMIN_TOKEN_SHA256;}
- if(!authorized||req.headers.get('X-Uploader-Request')!=='1')return fail('管理キーを確認してください。',401);
- if(req.headers.get('Origin')&&req.headers.get('Origin')!==u.origin)return fail('管理画面から操作してください。',403);
- if(u.pathname==='/api/sites'&&req.method==='GET'){const rows=await listRows(env);return json({sites:rows.sort((a,b)=>b.created.localeCompare(a.created)).map(r=>asPublic(r,env)),maxUpload:MAX_UPLOAD})}
+ if(req.headers.get('X-Uploader-Request')!=='1'||(req.headers.get('Origin')&&req.headers.get('Origin')!==u.origin)||req.headers.get('Sec-Fetch-Site')==='cross-site')return fail('アップロード画面から操作してください。',403);
+ const token=req.headers.get('X-Uploader-Owner')||'';
+ if(!/^[a-f0-9]{64}$/.test(token))return fail('ページを開き直してください。',400);
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
+ const owner=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+ if(u.pathname==='/api/sites'&&req.method==='GET'){const rows=await listRows(env);return json({sites:rows.filter(r=>r.owner===owner).sort((a,b)=>b.created.localeCompare(a.created)).map(r=>asPublic(r,env)),maxUpload:MAX_UPLOAD})}
  if(u.pathname==='/api/sites'&&req.method==='POST'){
   const name=(u.searchParams.get('name')||'').split(/[\\/]/).at(-1).slice(0,200),days=Number(u.searchParams.get('days')),spa=u.searchParams.get('spa')==='1';
   if(!/\.(html?|zip)$/i.test(name)||!Number.isInteger(days)||days<1||days>100)return fail('HTMLまたはZIPと、1〜100日の公開期間を指定してください。');
   if((await listRows(env)).length>=MAX_SITES)return fail('公開中のサイト数が上限に達しました。');
   let files;try{const body=await readLimited(req,MAX_UPLOAD);files=name.toLowerCase().endsWith('.zip')?await unzip(body):new Map([['index.html',new Uint8Array(body)]])}catch(e){return fail(e.message)}
   const names=[...files.keys()];const entry=names.includes('index.html')?'index.html':names.includes('index.htm')?'index.htm':names.find(p=>!p.includes('/')&&/\.html?$/i.test(p));if(!entry)return fail('公開用HTMLが見つかりません。');
-  const ident=id(),created=new Date().toISOString(),expires=new Date(Date.now()+days*86400000).toISOString(),expiration=Math.floor(Date.parse(expires)/1000),size=[...files.values()].reduce((s,v)=>s+v.length,0),row={id:ident,name,size,created,expires,spa,entry,files:names},written=[];
+  const ident=id(),created=new Date().toISOString(),expires=new Date(Date.now()+days*86400000).toISOString(),expiration=Math.floor(Date.parse(expires)/1000),size=[...files.values()].reduce((s,v)=>s+v.length,0),row={id:ident,name,size,created,expires,spa,entry,files:names,owner},written=[];
   try{for(const [p,bytes]of files){await env.SITES.put(key(ident,p),bytes,{expiration});written.push(p)}const {files:_,...summary}=row;await env.SITES.put(metaKey(ident),JSON.stringify(row),{expiration,metadata:summary});return json({site:asPublic(row,env)},201)}catch(e){console.error(e);await Promise.allSettled(written.map(p=>env.SITES.delete(key(ident,p))));return fail('サイトを保存できませんでした。',503)}
  }
- const match=u.pathname.match(/^\/api\/sites\/([a-f0-9]{32})$/);if(match&&req.method==='DELETE'){const row=await metadata(env.SITES,match[1]);if(!row)return fail('サイトはすでに削除されています。',404);await deleteRow(env,row);return json({deleted:true})}return fail('ページが見つかりません。',404)
+ const match=u.pathname.match(/^\/api\/sites\/([a-f0-9]{32})$/);if(match&&req.method==='DELETE'){const row=await metadata(env.SITES,match[1]);if(!active(row)||row.owner!==owner)return fail('サイトが見つかりません。',404);await deleteRow(env,row);return json({deleted:true})}return fail('ページが見つかりません。',404)
 }
 const missing=()=>new Response('<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>サイトが見つかりません</title><body style="font-family:system-ui;margin:3rem;color:#282c3d"><h1>サイトが見つかりません</h1><p>URLが間違っているか、公開期間が終了しています。</p></body></html>',{status:404,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
 async function content(req,env){if(!['GET','HEAD'].includes(req.method))return new Response('Method not allowed',{status:405});if(req.headers.get('Service-Worker')==='script')return new Response('Service Worker registration is disabled.',{status:403});const u=new URL(req.url);let ident,path;
