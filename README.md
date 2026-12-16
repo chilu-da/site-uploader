@@ -53,3 +53,7 @@ npx wrangler secret put ADMIN_TOKEN --config cloudflare/wrangler.admin.json
 python3 -m unittest -v test_uploader.py
 node --test cloudflare/worker.test.mjs
 ```
+
+### デプロイ済み環境のビルド設定
+
+`wrangler.jsonc` が管理用Worker、`cloudflare/content/wrangler.jsonc` が公開配信用Workerの設定です。管理用Workerにはランダムな管理キーのSHA-256ハッシュのみを保存しています。実際のキーはリポジトリには含めません。他のアカウントに複製するときはKV ID・配信用URL・管理キーのハッシュを差し替えてください。
