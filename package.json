@@ -1,0 +1,13 @@
+{
+  "name": "site-uploader",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "deploy:content": "wrangler deploy --config cloudflare/content/wrangler.jsonc",
+    "test": "node --test cloudflare/worker.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.171.0"
+  }
+}
