@@ -1,0 +1,26 @@
+{
+  "compatibility_date": "2026-12-16",
+  "workers_dev": true,
+  "preview_urls": false,
+  "kv_namespaces": [
+    {
+      "binding": "SITES",
+      "id": "29a193cb46bc44eead50f0719cb29d3f"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  },
+  "name": "site-uploader",
+  "main": "cloudflare/worker.mjs",
+  "assets": {
+    "directory": "web",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "vars": {
+    "MODE": "admin",
+    "CONTENT_BASE": "https://site-uploader-content.chilu.workers.dev"
+  },
+  "keep_vars": true
+}
