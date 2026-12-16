@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f4f5fa"><title>サイトアップローダー</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body><header><div class="header-inner"><div class="brand"><span class="brand-icon" aria-hidden="true">↥</span><span>サイトアップローダー</span></div><button id="refresh" class="outline" type="button">更新</button></div></header>
+<main>
+<h1>サイトをアップロード</h1>
+<section class="upload" aria-label="アップロード">
+<div class="drop" id="drop"><span class="upload-symbol" aria-hidden="true">↑</span><strong>ファイルをドラッグ＆ドロップ</strong><span class="hint" id="size-limit">HTML / ZIP ・最大100 MB</span><label class="primary file-button" for="file">ファイルを選ぶ</label><input id="file" type="file" accept=".html,.htm,.zip" class="visually-hidden"></div>
+<div id="selected" class="selected" hidden><span class="file-icon" aria-hidden="true">▤</span><div><strong id="filename"></strong><span id="filesize" class="hint"></span></div><button class="outline" id="remove" type="button">選択解除</button></div>
+<div class="settings"><div class="period"><label for="days">公開期間</label><div class="presets" id="presets"><button type="button" data-days="1">1日</button><button type="button" data-days="7" class="active" aria-pressed="true">7日</button><button type="button" data-days="14">14日</button><button type="button" data-days="30">30日</button><button type="button" data-days="60">60日</button><button type="button" data-days="100">100日</button></div><div class="custom"><input type="number" id="days" min="1" max="100" value="7" inputmode="numeric" aria-label="公開期間の日数"><span>日</span><span class="hint">1〜100日</span></div></div>
+<div class="options"><label class="check"><input type="checkbox" id="spa" checked><span>SPAのルーティングに対応</span></label><span class="hint">存在しないページURLをトップページで処理</span></div></div>
+<p id="error" class="error" role="alert" hidden></p><div class="progress" id="progress" hidden><div id="progress-bar"></div></div><div class="action"><p class="hint">期限を過ぎるとサイトにアクセスできなくなります。</p><button class="primary" id="publish" disabled type="button">公開する <span aria-hidden="true">→</span></button></div>
+</section>
+<section id="result" class="result" hidden aria-live="polite"><div class="result-top"><strong>公開しました</strong><span id="result-expiry" class="hint"></span></div><div class="link-row"><input id="result-url" readonly aria-label="公開URL"><button class="primary" id="copy-result">コピー</button><a id="open-result" class="outline" target="_blank" rel="noopener noreferrer">サイトを開く ↗</a></div></section>
+<section class="sites"><div class="section-heading"><h2>公開中のサイト</h2><span id="count" class="hint">0件</span></div><div class="list" id="list" aria-live="polite"><p class="empty">読み込み中</p></div></section>
+<details class="support"><summary>対応ファイルと公開方法</summary><div><p>単体のHTML、またはHTML・CSS・JavaScript・画像などをまとめたZIPに対応しています。</p><p>React、Vue、Svelte、Next.jsなどは、静的サイトとしてビルドしたあとのフォルダをZIPにしてください。サーバーでの実行が必要なアプリ、PythonのデスクトップGUIは対応していません。</p></div></details>
+</main><dialog id="confirm"><form method="dialog"><h2>サイトを削除</h2><p id="confirm-text"></p><div class="dialog-actions"><button class="outline" value="cancel">キャンセル</button><button class="danger" value="delete">削除する</button></div></form></dialog>
+<dialog id="auth"><form id="auth-form"><h2>管理キー</h2><p>公開・削除するには管理キーが必要です。</p><label for="admin-key">管理キー</label><input id="admin-key" type="password" autocomplete="current-password" required><p id="auth-error" class="error" hidden>管理キーが正しくありません。</p><div class="dialog-actions"><button class="primary" type="submit">管理画面を開く</button></div></form></dialog>
+</body></html>
