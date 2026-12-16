@@ -1,0 +1,20 @@
+{
+  "compatibility_date": "2026-12-16",
+  "workers_dev": true,
+  "preview_urls": false,
+  "kv_namespaces": [
+    {
+      "binding": "SITES",
+      "id": "29a193cb46bc44eead50f0719cb29d3f"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  },
+  "name": "site-uploader-content",
+  "main": "../worker.mjs",
+  "vars": {
+    "MODE": "content",
+    "CONTENT_BASE": "https://site-uploader-content.chilu.workers.dev"
+  }
+}
