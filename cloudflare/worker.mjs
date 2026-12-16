@@ -45,6 +45,11 @@ async function unzip(buf){
  const selected=entries.filter(e=>e.p.startsWith(root));if(selected.length>MAX_FILES)throw Error(`公開用ファイルは${MAX_FILES}個以下にしてください。`);
  const out=new Map();
  for(const e of selected){total+=e.uncompressed;if(total>MAX_EXPANDED||e.uncompressed>MAX_UPLOAD)throw Error('ZIP展開後の容量またはファイル容量が上限を超えています。');let bytes=a.slice(e.start,e.start+e.compressed);if(e.method===8){const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));const reader=stream.getReader();const chunks=[];let len=0;try{while(true){const {done,value}=await reader.read();if(done)break;len+=value.length;if(len>e.uncompressed)throw Error('ZIPの展開サイズが正しくありません。');chunks.push(value)}}finally{await reader.cancel().catch(()=>{})}bytes=new Uint8Array(len);let off=0;for(const c of chunks){bytes.set(c,off);off+=c.length}}else if(e.method!==0)throw Error('このZIP圧縮形式には対応していません。');if(bytes.length!==e.uncompressed)throw Error('ZIPの展開サイズが正しくありません。');out.set(e.p.slice(root.length),bytes)}
+ // Do not silently publish a frontend whose bundled Python HTTP backend cannot run here.
+ const decoderText=new TextDecoder();
+ const pythonServer=[...out].some(([path,data])=>/^(?:server|app|main|wsgi|asgi|manage)\.py$/i.test(path)&&/(?:\bhttp\.server\b|\bThreadingHTTPServer\b|\bHTTPServer\b|\bflask\b|\bFastAPI\b|\bdjango\b|\buvicorn\b)/.test(decoderText.decode(data.slice(0,65536))));
+ const backendCalls=[...out].some(([path,data])=>/\.(?:html?|m?js|ts|jsx|tsx)$/i.test(path)&&/(?:[\x22\x27\x60]\/api\/|fetch\s*\(\s*[\x22\x27\x60]\/api\/)/.test(decoderText.decode(data.slice(0,524288))));
+ if(pythonServer&&backendCalls)throw Error('このZIPにはPythonで動くサーバーが含まれています。ログインやデータ保存などを利用するには、Pythonサーバーも別途デプロイする必要があります。');
  return out;
 }
 async function readLimited(req,limit){const rd=req.body?.getReader();if(!rd)throw Error('ファイルを選んでください。');const chunks=[];let total=0;try{while(true){const {done,value}=await rd.read();if(done)break;total+=value.length;if(total>limit)throw Error('ファイル容量が上限を超えています。');chunks.push(value)}}finally{await rd.cancel().catch(()=>{})}if(!total)throw Error('ファイルが空です。');const buf=new Uint8Array(total);let at=0;for(const c of chunks){buf.set(c,at);at+=c.length}return buf.buffer}

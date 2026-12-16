@@ -203,6 +203,13 @@ class Store:
             if name.lower().endswith('.zip'):
                 safe_extract(source, extracted)
                 root = choose_site_root(extracted)
+                python_server = any(p.is_file() and re.search(r'\b(?:http\.server|ThreadingHTTPServer|HTTPServer|flask|FastAPI|django|uvicorn)\b', p.read_bytes()[:65536].decode('utf-8', 'replace')) for p in (root / n for n in ('server.py','app.py','main.py','wsgi.py','asgi.py','manage.py')))
+                if python_server:
+                    for p in root.rglob('*'):
+                        if p.is_file() and p.suffix.lower() in {'.html','.htm','.js','.mjs','.ts','.jsx','.tsx'}:
+                            with p.open('rb') as f: head=f.read(524288).decode('utf-8','replace')
+                            if re.search(r'['+"\""+r"'`"+r']/api/',head):
+                                raise UploadError('このZIPにはPythonで動くサーバーが含まれています。ログインやデータ保存などを利用するには、Pythonサーバーも別途デプロイする必要があります。')
             else:
                 root = extracted
                 with (root / 'index.html').open('wb') as dst:
