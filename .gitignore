@@ -1,0 +1,8 @@
+data/
+__pycache__/
+*.pyc
+.wrangler/
+.dev.vars
+.env
+cloudflare/wrangler.admin.json
+cloudflare/wrangler.content.json
