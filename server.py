@@ -321,7 +321,7 @@ class Admin(Base):
 class Content(Base):
     def do_HEAD(self): return self.do_GET()
     def missing(self):
-        self.output(404, '<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>サイトが見つかりません</title><body style="font-family:system-ui;margin:3rem;color:#24283a"><h1>サイトが見つかりません</h1><p>URLが間違っているか、公開期間が終了しています。</p></body></html>'.encode(), 'text/html; charset=utf-8')
+        self.output(404, '<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>サイトが見つかりません</title><body style="font-family:system-ui;margin:3rem;color:#24283a"><h1>サイトが見つかりません</h1><p>URLが間違っているか、公開期間が終了しています。</p><p><a href="https://site-uploader.chilu.workers.dev/" style="color:#565ba8;text-decoration:underline">← サイトアップローダーに戻る</a></p></body></html>'.encode(), 'text/html; charset=utf-8')
     def redirect(self, target):
         self.output(307, b'', headers={'Location':target})
     def do_GET(self):
