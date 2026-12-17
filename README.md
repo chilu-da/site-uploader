@@ -3,6 +3,8 @@
 このwebアプリを共有したいけどGithub PagesやCloudflare Pagesにデプロイするのがめんどくさい...といったときに使える簡易的なwebアプリアップローダーです。
 公開期間は1〜100日。リンクのコピー、一覧、手動削除に対応しています。
 
+リンク: https://site-uploader.chilu.workers.dev/
+
 ## Macで起動
 
 Python 3.10以上で、プロジェクトのフォルダをターミナルで開いて実行します。
