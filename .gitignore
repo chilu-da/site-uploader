@@ -6,3 +6,5 @@ __pycache__/
 .env
 cloudflare/wrangler.admin.json
 cloudflare/wrangler.content.json
+
+node_modules/

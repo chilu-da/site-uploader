@@ -1,18 +1,186 @@
 <!doctype html>
 <html lang="ja">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f4f5fa"><title>サイトアップローダー</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
-<body><main>
-<h1>サイトアップローダー</h1>
-<section class="upload" aria-label="アップロード">
-<div class="drop" id="drop"><span class="upload-symbol" aria-hidden="true">↑</span><strong>ファイルをドラッグ＆ドロップ</strong><span class="hint" id="size-limit">HTML / ZIP ・最大100 MB</span><label class="primary file-button" for="file">ファイルを選ぶ</label><input id="file" type="file" accept=".html,.htm,.zip" class="visually-hidden"></div>
-<div id="selected" class="selected" hidden><span class="file-icon" aria-hidden="true">▤</span><div><strong id="filename"></strong><span id="filesize" class="hint"></span></div><button class="outline" id="remove" type="button">選択解除</button></div>
-<div class="settings"><div class="period"><label for="days">公開期間</label><div class="presets" id="presets"><button type="button" data-days="1">1日</button><button type="button" data-days="7" class="active" aria-pressed="true">7日</button><button type="button" data-days="14">14日</button><button type="button" data-days="30">30日</button><button type="button" data-days="60">60日</button><button type="button" data-days="100">100日</button></div><div class="custom"><input type="number" id="days" min="1" max="100" value="7" inputmode="numeric" aria-label="公開期間の日数"><span>日</span><span class="hint">1〜100日</span></div></div>
-<div class="options"><label class="check"><input type="checkbox" id="spa" checked><span>SPAのルーティングに対応</span></label><span class="hint">存在しないページURLをトップページで処理</span></div></div>
-<p id="error" class="error" role="alert" hidden></p><div class="progress" id="progress" hidden><div id="progress-bar"></div></div><div class="action"><p class="hint">期限を過ぎるとサイトにアクセスできなくなります。</p><button class="primary" id="publish" disabled type="button">公開する <span aria-hidden="true">→</span></button></div>
+<head>
+<meta charSet="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="theme-color" content="#f8f9fd"/>
+<title>サイトアップローダー</title>
+<link rel="stylesheet" href="/style.css"/>
+<script src="/app.js" defer="">
+</script>
+</head>
+<body>
+<main class="mx-auto w-full max-w-[67rem] px-4 pb-14 pt-9 sm:px-8 sm:pt-14">
+<h1 class="mb-6 font-bold tracking-tight text-[clamp(1.75rem,4vw,2.65rem)] leading-tight sm:mb-9">サイトアップローダー</h1>
+<section aria-label="アップロード">
+<div data-slot="card" class="flex flex-col border bg-card text-card-foreground gap-0 overflow-hidden py-0 rounded-2xl shadow-none">
+<div class="upload-layout">
+<div id="drop" class="dropzone">
+<svg class="drop-art" width="132" height="84" viewBox="0 0 132 84" fill="none" aria-hidden="true">
+<g transform="rotate(-10 52 40)">
+<rect x="25" y="14" width="66" height="50" rx="7" fill="#dae0ff" stroke="#acb6eb" stroke-width="1.6">
+</rect>
+</g>
+<g transform="rotate(4 75 42)">
+<rect x="43" y="19" width="65" height="49" rx="6" fill="white" stroke="#606eae" stroke-width="1.8">
+</rect>
+<path d="M43 31h65" stroke="#bcc4e7" stroke-width="1.5">
+</path>
+<g fill="#8592c6">
+<circle cx="50" cy="25" r="1.5">
+</circle>
+<circle cx="55" cy="25" r="1.5">
+</circle>
+<circle cx="60" cy="25" r="1.5">
+</circle>
+</g>
+<path d="M76 57V41m-7 7 7-7 7 7" stroke="#5765aa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+</g>
+</svg>
+<strong class="mt-2 text-lg font-semibold">ファイルをドロップ</strong>
+<span id="size-limit" class="mt-1 text-sm text-muted-foreground">HTML / ZIP</span>
+<label for="file" data-slot="button" data-variant="outline" data-size="default" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*=&#x27;size-&#x27;])]:size-4 border shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 h-9 px-4 py-2 has-[&gt;svg]:px-3 picker mt-5 bg-white">ファイルを選ぶ</label>
+<input class="sr-only" id="file" type="file" accept=".html,.htm,.zip" aria-label="公開するファイルを選ぶ"/>
+</div>
+<div class="flex min-w-0 flex-col justify-center gap-6">
+<div>
+<label for="days" class="block font-semibold">公開期間</label>
+<div class="mt-3 flex flex-wrap items-center gap-2">
+<input type="number" data-slot="input" class="min-w-0 rounded-md border border-input px-3 py-1 shadow-xs transition-[color,box-shadow] outline-none selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 h-10 w-24 bg-white text-base tabular-nums" id="days" min="1" max="100" inputMode="numeric" aria-describedby="days-hint" value="7"/>
+<span>日</span>
+<small id="days-hint" class="text-muted-foreground">1〜100日</small>
+</div>
+<div id="presets" class="presets" role="group" aria-label="公開期間の候補">
+<button data-slot="button" data-variant="outline" data-size="sm" class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*=&#x27;size-&#x27;])]:size-4 border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 h-8 gap-1.5 rounded-md px-3 has-[&gt;svg]:px-2.5" type="button" data-days="1" aria-pressed="false">1日</button>
+<button data-slot="button" data-variant="outline" data-size="sm" class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*=&#x27;size-&#x27;])]:size-4 border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 h-8 gap-1.5 rounded-md px-3 has-[&gt;svg]:px-2.5" type="button" data-days="7" aria-pressed="true">7日</button>
+<button data-slot="button" data-variant="outline" data-size="sm" class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*=&#x27;size-&#x27;])]:size-4 border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 h-8 gap-1.5 rounded-md px-3 has-[&gt;svg]:px-2.5" type="button" data-days="14" aria-pressed="false">14日</button>
+<button data-slot="button" data-variant="outline" data-size="sm" class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*=&#x27;size-&#x27;])]:size-4 border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 h-8 gap-1.5 rounded-md px-3 has-[&gt;svg]:px-2.5" type="button" data-days="30" aria-pressed="false">30日</button>
+<button data-slot="button" data-variant="outline" data-size="sm" class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*=&#x27;size-&#x27;])]:size-4 border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 h-8 gap-1.5 rounded-md px-3 has-[&gt;svg]:px-2.5" type="button" data-days="60" aria-pressed="false">60日</button>
+<button data-slot="button" data-variant="outline" data-size="sm" class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*=&#x27;size-&#x27;])]:size-4 border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 h-8 gap-1.5 rounded-md px-3 has-[&gt;svg]:px-2.5" type="button" data-days="100" aria-pressed="false">100日</button>
+</div>
+</div>
+<div class="border-t pt-5">
+<label class="flex cursor-pointer items-center gap-2.5 font-medium" for="spa">
+<input id="spa" type="checkbox" aria-describedby="spa-hint" class="size-4 accent-primary" checked=""/>
+<span>SPAルーティング</span>
+</label>
+<p id="spa-hint" class="mt-1 pl-[1.65rem] text-sm text-muted-foreground">ページが見つからないときはトップページを表示</p>
+</div>
+</div>
+</div>
+<div id="selected" class="selected-file" hidden="">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M5.5 3h8L19 8.5V21H5.5z M13 3v6h6 M9 14h6">
+</path>
+</svg>
+<div class="min-w-0 flex-1">
+<strong id="filename" class="block wrap-anywhere">
+</strong>
+<span id="filesize" class="text-sm text-muted-foreground">
+</span>
+</div>
+<button data-slot="button" data-variant="ghost" data-size="sm" class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*=&#x27;size-&#x27;])]:size-4 hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 h-8 gap-1.5 rounded-md px-3 has-[&gt;svg]:px-2.5" id="remove" type="button">選択解除</button>
+</div>
+<div class="px-5 sm:px-7">
+<p id="error" class="feedback-error" role="alert" hidden="">
+</p>
+<div id="progress" class="mb-4 h-1.5 overflow-hidden rounded-full bg-secondary" aria-label="ファイルの送信" role="progressbar" hidden="">
+<div id="progress-bar" class="h-full bg-primary">
+</div>
+</div>
+</div>
+<div class="action-bar">
+<p class="text-sm text-muted-foreground">公開期間が終わると、URLから開けなくなります。</p>
+<button data-slot="button" data-variant="default" data-size="lg" class="inline-flex shrink-0 items-center justify-center gap-2 text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*=&#x27;size-&#x27;])]:size-4 bg-primary text-primary-foreground hover:bg-primary/90 h-10 rounded-md px-6 has-[&gt;svg]:px-4 publish" id="publish" type="button" disabled="">公開する<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M4.5 12h15m-6-6 6 6-6 6">
+</path>
+</svg>
+</button>
+</div>
+</div>
 </section>
-<section id="result" class="result" hidden aria-live="polite"><div class="result-top"><strong>公開しました</strong><span id="result-expiry" class="hint"></span></div><div class="link-row"><input id="result-url" readonly aria-label="公開URL"><button class="primary" id="copy-result">コピー</button><a id="open-result" class="outline" target="_blank" rel="noopener noreferrer">サイトを開く ↗</a></div></section>
-<section class="sites"><div class="section-heading"><h2>公開したサイト</h2><div class="list-tools"><span id="count" class="hint">0件</span><button id="refresh" class="outline" type="button">更新</button></div></div><div class="list" id="list" aria-live="polite"><p class="empty">読み込み中</p></div></section>
-<details class="support"><summary>対応ファイルと公開方法</summary><div><p>単体のHTML、またはHTML・CSS・JavaScript・画像などをまとめたZIPに対応しています。</p><p>React、Vue、Svelte、Next.jsなどは、静的サイトとしてビルドしたあとのフォルダをZIPにしてください。</p></div></details>
-</main><dialog id="confirm"><form method="dialog"><h2>サイトを削除</h2><p id="confirm-text"></p><div class="dialog-actions"><button class="outline" value="cancel">キャンセル</button><button class="danger" value="delete">削除する</button></div></form></dialog>
-
-</body></html>
+<section id="result" hidden="" class="result mt-4" aria-live="polite">
+<div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="m5 12 4 4 10-10">
+</path>
+</svg>
+<h2 class="font-semibold">公開しました</h2>
+<span id="result-expiry" class="text-sm text-muted-foreground">
+</span>
+</div>
+<div class="result-link">
+<input data-slot="input" class="h-9 w-full min-w-0 rounded-md border border-input px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 bg-white" id="result-url" readOnly="" aria-label="公開URL"/>
+<button data-slot="button" data-variant="outline" data-size="default" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*=&#x27;size-&#x27;])]:size-4 border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 h-9 px-4 py-2 has-[&gt;svg]:px-3" id="copy-result" type="button">コピー</button>
+<a id="open-result" target="_blank" rel="noopener noreferrer" data-slot="button" data-variant="outline" data-size="default" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*=&#x27;size-&#x27;])]:size-4 border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 h-9 px-4 py-2 has-[&gt;svg]:px-3">サイトを開く<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M13 5h6v6 M19 5l-9 9 M10 5H5v14h14v-5">
+</path>
+</svg>
+</a>
+</div>
+</section>
+<section class="sites-wrap" aria-labelledby="sites-title">
+<div class="mb-3 flex flex-wrap items-center gap-2">
+<h2 id="sites-title" class="text-xl font-semibold tracking-tight">公開したサイト</h2>
+<span id="count" class="count">
+</span>
+<button data-slot="button" data-variant="ghost" data-size="sm" class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*=&#x27;size-&#x27;])]:size-4 hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 h-8 gap-1.5 rounded-md px-3 has-[&gt;svg]:px-2.5 ml-auto" id="refresh" type="button">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M19 7.5a7.5 7.5 0 1 0 .3 8M19 3.7v4.5h-4.5">
+</path>
+</svg>更新</button>
+</div>
+<div data-slot="card" class="flex flex-col border bg-card text-card-foreground gap-0 rounded-xl py-0 shadow-none">
+<div id="list" aria-live="polite">
+<p class="empty">サイト一覧を読み込み中</p>
+</div>
+</div>
+</section>
+<details class="support">
+<summary>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M6 4h9l3 3v13H6z M9 10h6 M9 14h6">
+</path>
+</svg>対応ファイルと公開方法<span class="ml-auto">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="m6 9 6 6 6-6">
+</path>
+</svg>
+</span>
+</summary>
+<div class="space-y-2 pb-4 text-sm leading-relaxed text-muted-foreground">
+<p>HTMLは1ファイルのまま、画像やCSSを一緒に使うときはZIPにまとめて選びます。</p>
+<p>ReactやVueなどで作ったサイトは、静的ビルド後の dist や out フォルダをZIPにします。</p>
+</div>
+</details>
+</main>
+<dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+<form method="dialog">
+<h2 id="confirm-title" class="text-lg font-semibold">サイトを削除</h2>
+<p id="confirm-text" class="mt-2 wrap-anywhere text-sm leading-relaxed text-muted-foreground">
+</p>
+<div class="mt-6 flex flex-wrap justify-end gap-2">
+<button data-slot="button" data-variant="outline" data-size="default" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*=&#x27;size-&#x27;])]:size-4 border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 h-9 px-4 py-2 has-[&gt;svg]:px-3" value="cancel" autofocus="">キャンセル</button>
+<button data-slot="button" data-variant="destructive" data-size="default" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*=&#x27;size-&#x27;])]:size-4 bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 h-9 px-4 py-2 has-[&gt;svg]:px-3" value="delete">削除する</button>
+</div>
+</form>
+</dialog>
+<template id="site-row-template">
+<article class="site-row">
+<div class="min-w-0">
+<strong class="site-name">
+</strong>
+<a class="site-url" target="_blank" rel="noopener noreferrer">
+</a>
+<div class="site-meta">
+</div>
+</div>
+<div class="row-actions">
+<button data-slot="button" data-variant="outline" data-size="sm" class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*=&#x27;size-&#x27;])]:size-4 border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 h-8 gap-1.5 rounded-md px-3 has-[&gt;svg]:px-2.5 copy-site" type="button">コピー</button>
+<button data-slot="button" data-variant="ghost" data-size="sm" class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*=&#x27;size-&#x27;])]:size-4 hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 h-8 gap-1.5 rounded-md px-3 has-[&gt;svg]:px-2.5 delete-site" type="button">削除</button>
+</div>
+</article>
+</template>
+</body>
+</html>

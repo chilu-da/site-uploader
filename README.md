@@ -59,3 +59,15 @@ node --test cloudflare/worker.test.mjs
 ### デプロイ済み環境のビルド設定
 
 `wrangler.jsonc` が管理用Worker、`cloudflare/content/wrangler.jsonc` が公開配信用Workerの設定です。他のアカウントに複製するときはKV IDと配信用URLを差し替えてください。
+
+### 画面の編集
+
+画面は shadcn/ui（New York）の Button・Input・Card を使い、ビルド時に静的HTMLを生成します。スタイルは Tailwind CSS v4 です。ブラウザでは外部CDNやReactランタイムを読み込みません。
+
+```sh
+cd ui
+npm ci
+npm run build
+```
+
+画面構成は `ui/render.tsx`、色とレイアウトは `ui/theme.css`、ブラウザの操作は `web/app.js` で編集します。生成した `web/index.html` と `web/style.css` もコミットすると、Python版とCloudflare版で同じ画面を配信できます。

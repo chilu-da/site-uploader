@@ -1,0 +1,19 @@
+{
+  "name": "site-uploader-interface",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node --import tsx render.tsx && tailwindcss -i theme.css -o ../web/style.css --minify"
+  },
+  "devDependencies": {
+    "@radix-ui/react-slot": "1.2.3",
+    "@tailwindcss/cli": "4.1.18",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "tailwind-merge": "3.4.0",
+    "tailwindcss": "4.1.18",
+    "tsx": "4.21.0"
+  }
+}
