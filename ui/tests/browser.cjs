@@ -12,9 +12,25 @@ const {spawn}=require('node:child_process'), fs=require('node:fs'),os=require('n
  page.setDefaultTimeout(6000);
  const q=s=>page.locator(s), msg=t=>console.log('PASS: '+t);
  await page.goto(home); await page.getByText(/HTML \/ ZIP.*100 MB/).waitFor(); assert.equal(await q('#publish').isDisabled(),true);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ const buttonStyle=selector=>q(selector).evaluate(el=>{const s=getComputedStyle(el);return [s.color,s.backgroundColor,s.borderTopColor];});
+ const primaryStyle=['rgb(31, 32, 33)','rgb(102, 162, 222)','rgb(23, 78, 130)'];
+ const luminance=color=>color.match(/\d+/g).slice(0,3).map((v,i)=>{const c=Number(v)/255;return [0.2126,0.7152,0.0722][i]*(c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4);}).reduce((a,b)=>a+b,0);
+ const contrast=(a,b)=>{const l=[luminance(a),luminance(b)].sort((x,y)=>y-x);return (l[0]+0.05)/(l[1]+0.05);};
+ const verifyPrimary=async(selector,hovered=false)=>{
+ const [fg,bg,border]=await buttonStyle(selector);
+ assert.deepEqual([fg,bg,border],hovered?[primaryStyle[0],'rgb(139, 185, 230)',primaryStyle[2]]:primaryStyle);
+ assert.ok(contrast(fg,bg)>=4.5,'text contrast '+selector);
+ assert.ok(contrast(border,'rgb(255, 255, 255)')>=3,'control boundary '+selector);
+ };
+ await verifyPrimary('.picker');await verifyPrimary('[data-days="7"]');
+ await q('[data-days="14"]').click();await verifyPrimary('[data-days="14"]',true);
+ await page.mouse.move(0,0);await verifyPrimary('[data-days="14"]');
+ await q('[data-days="7"]').click();await page.mouse.move(0,0);await verifyPrimary('[data-days="7"]');
+ msg('primary actions and selected presets: blue fill, readable dark text, visible boundary, hover contrast');
  assert.equal(await q('[data-slot=button]').count()>8,true); assert.equal(await q('#list').innerText(),'このブラウザで公開したサイトはありません。');msg('empty list, server limit, shadcn controls');
  await q('#file').focus(); const fileChooser=page.waitForEvent('filechooser'); await page.keyboard.press('Enter');
- await (await fileChooser).setFiles({name:'sample.html',mimeType:'text/html',buffer:Buffer.from('<h1>UI fixture</h1>')}); assert.equal(await q('#publish').isEnabled(),true);
+ await (await fileChooser).setFiles({name:'sample.html',mimeType:'text/html',buffer:Buffer.from('<h1>UI fixture</h1>')}); assert.equal(await q('#publish').isEnabled(),true); await verifyPrimary('#publish');
  await q('#file').setInputFiles({name:'x.txt',mimeType:'text/plain',buffer:Buffer.from('x')}); assert.equal(await q('#publish').isDisabled(),true);assert.equal(await q('#selected').isHidden(),true);assert.match(await q('#error').innerText(),/HTML/);msg('keyboard selection; invalid replacement clears old upload');
  await q('#drop').evaluate(el=>{const dt=new DataTransfer();dt.items.add(new File(['<h1>UI fixture</h1>'],'fixture.html',{type:'text/html'}));el.dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:dt}));});
  await q('#days').fill('101');assert.equal(await q('#publish').isDisabled(),true);await q('[data-days="14"]').click();assert.equal(await q('#days').inputValue(),'14');await q('#spa').uncheck();

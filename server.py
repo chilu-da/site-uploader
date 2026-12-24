@@ -272,7 +272,7 @@ class Admin(Base):
             owner=self.owner()
             if not owner or not self.can_write(): return self.json(400, {'error':'ページを開き直してください。'})
             return self.json(200, {'sites':self.server.store.list(owner), 'maxUpload':MAX_UPLOAD, 'subdomain':bool(self.server.store.url_template), 'publicBase':self.server.store.base_url})
-        files = {'/':'index.html', '/index.html':'index.html', '/style.css':'style.css', '/app.js':'app.js'}
+        files = {'/':'index.html', '/index.html':'index.html', '/style.css':'style.css', '/app.js':'app.js', '/brand.svg':'brand.svg', '/favicon.svg':'favicon.svg', '/ui-jp.woff':'ui-jp.woff'}
         if path in files:
             return self.file(WEB / files[path], {'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'", 'X-Frame-Options':'DENY'})
         self.json(404, {'error':'ページが見つかりません。'})
@@ -321,7 +321,7 @@ class Admin(Base):
 class Content(Base):
     def do_HEAD(self): return self.do_GET()
     def missing(self):
-        self.output(404, '<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>サイトが見つかりません</title><body style="font-family:system-ui;margin:3rem;color:#24283a"><h1>サイトが見つかりません</h1><p>URLが間違っているか、公開期間が終了しています。</p><p><a href="https://site-uploader.chilu.workers.dev/" style="color:#565ba8;text-decoration:underline">← サイトアップローダーに戻る</a></p></body></html>'.encode(), 'text/html; charset=utf-8')
+        self.output(404, '<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>サイトが見つかりません</title><body style="font-family:Noto Sans JP,system-ui,sans-serif;margin:clamp(1.5rem,7vw,5rem);color:#1F2021"><h1>サイトが見つかりません</h1><p>URLが間違っているか、公開期間が終了しています。</p><p><a href="https://site-uploader.chilu.workers.dev/" style="color:#2469A7;text-decoration:underline;text-underline-offset:.2em">← サイトアップローダーに戻る</a></p></body></html>'.encode(), 'text/html; charset=utf-8')
     def redirect(self, target):
         self.output(307, b'', headers={'Location':target})
     def do_GET(self):
