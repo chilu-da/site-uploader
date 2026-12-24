@@ -12,6 +12,11 @@ const {spawn}=require('node:child_process'), fs=require('node:fs'),os=require('n
  page.setDefaultTimeout(6000);
  const q=s=>page.locator(s), msg=t=>console.log('PASS: '+t);
  await page.goto(home); await page.getByText(/HTML \/ ZIP.*100 MB/).waitFor(); assert.equal(await q('#publish').isDisabled(),true);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ const pressedStyle=selector=>q(selector).evaluate(el=>{const s=getComputedStyle(el);return [s.color,s.backgroundColor];});
+ assert.deepEqual(await pressedStyle('[data-days="7"]'),['rgb(255, 255, 255)','rgb(31, 32, 33)']);
+ await q('[data-days="14"]').click(); assert.deepEqual(await pressedStyle('[data-days="14"]'),['rgb(255, 255, 255)','rgb(31, 32, 33)']);
+ await q('[data-days="7"]').click();
  assert.equal(await q('[data-slot=button]').count()>8,true); assert.equal(await q('#list').innerText(),'このブラウザで公開したサイトはありません。');msg('empty list, server limit, shadcn controls');
  await q('#file').focus(); const fileChooser=page.waitForEvent('filechooser'); await page.keyboard.press('Enter');
  await (await fileChooser).setFiles({name:'sample.html',mimeType:'text/html',buffer:Buffer.from('<h1>UI fixture</h1>')}); assert.equal(await q('#publish').isEnabled(),true);

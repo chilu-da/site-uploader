@@ -5,19 +5,17 @@ import { Button } from "./components/button";
 import { Input } from "./components/input";
 import { Card } from "./components/card";
 
-const paths = {
-  arrow: "M4.5 12h15m-6-6 6 6-6 6", file: "M5.5 3h8L19 8.5V21H5.5z M13 3v6h6 M9 14h6",
-  reload: "M19 7.5a7.5 7.5 0 1 0 .3 8M19 3.7v4.5h-4.5", layers: "m3.5 8 8.5-5 8.5 5-8.5 5z M4 12l8 4.5 8-4.5 M4 16l8 4.5 8-4.5",
-  help: "M6 4h9l3 3v13H6z M9 10h6 M9 14h6", chevron: "m6 9 6 6 6-6", check: "m5 12 4 4 10-10",
-  external: "M13 5h6v6 M19 5l-9 9 M10 5H5v14h14v-5", close: "m6 6 12 12M18 6 6 18",
-};
-function Icon({name}:{name:keyof typeof paths}){return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]}/></svg>}
-function DropIllustration(){return <svg className="drop-art" width="132" height="84" viewBox="0 0 132 84" fill="none" aria-hidden="true"><g transform="rotate(-10 52 40)"><rect x="25" y="14" width="66" height="50" rx="7" fill="#dae0ff" stroke="#acb6eb" strokeWidth="1.6"/></g><g transform="rotate(4 75 42)"><rect x="43" y="19" width="65" height="49" rx="6" fill="white" stroke="#606eae" strokeWidth="1.8"/><path d="M43 31h65" stroke="#bcc4e7" strokeWidth="1.5"/><g fill="#8592c6"><circle cx="50" cy="25" r="1.5"/><circle cx="55" cy="25" r="1.5"/><circle cx="60" cy="25" r="1.5"/></g><path d="M76 57V41m-7 7 7-7 7 7" stroke="#5765aa" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></g></svg>}
-function Page(){return <html lang="ja"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="theme-color" content="#f8f9fd"/><title>サイトアップローダー</title><link rel="stylesheet" href="/style.css"/><script src="/app.js" defer/></head><body>
-<main className="mx-auto w-full max-w-[67rem] px-4 pb-14 pt-9 sm:px-8 sm:pt-14">
-<h1 className="mb-6 font-bold tracking-tight text-[clamp(1.75rem,4vw,2.65rem)] leading-tight sm:mb-9">サイトアップローダー</h1>
+import {ArrowRight,File,ArrowClockwise,FileText,CaretDown,Check,ArrowSquareOut,UploadSimple} from "@phosphor-icons/react/ssr";
+const icons = {arrow: ArrowRight, file: File, reload: ArrowClockwise, help: FileText, chevron: CaretDown, check: Check, external: ArrowSquareOut};
+function Icon({name}:{name:keyof typeof icons}) {
+  const Glyph = icons[name];
+  return <Glyph size={18} weight="regular" aria-hidden="true"/>;
+}
+function Page(){return <html lang="ja"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="theme-color" content="#ffffff"/><title>サイトアップローダー</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"/><link rel="stylesheet" href="/style.css"/><script src="/app.js" defer/></head><body>
+<main className="uploader-shell">
+<header className="app-head"><img src="/brand.svg" width="48" height="48" alt=""/><h1>サイトアップローダー</h1></header>
 <section aria-label="アップロード"><Card className="gap-0 overflow-hidden py-0 rounded-2xl shadow-none"><div className="upload-layout">
-<div id="drop" className="dropzone"><DropIllustration/><strong className="mt-2 text-lg font-semibold">ファイルをドロップ</strong><span id="size-limit" className="mt-1 text-sm text-muted-foreground">HTML / ZIP</span><Button asChild variant="outline" className="picker mt-5 bg-white"><label htmlFor="file">ファイルを選ぶ</label></Button><input className="sr-only" id="file" type="file" accept=".html,.htm,.zip" aria-label="公開するファイルを選ぶ"/></div>
+<div id="drop" className="dropzone"><UploadSimple className="drop-icon" size={36} weight="regular" aria-hidden="true"/><strong className="mt-3 text-lg font-semibold">ファイルをドロップ</strong><span id="size-limit" className="mt-1 text-sm text-muted-foreground">HTML / ZIP</span><Button asChild variant="outline" className="picker mt-5 bg-white"><label htmlFor="file">ファイルを選ぶ</label></Button><input className="sr-only" id="file" type="file" accept=".html,.htm,.zip" aria-label="公開するファイルを選ぶ"/></div>
 <div className="flex min-w-0 flex-col justify-center gap-6"><div><label htmlFor="days" className="block font-semibold">公開期間</label><div className="mt-3 flex flex-wrap items-center gap-2"><Input id="days" type="number" defaultValue="7" min="1" max="100" inputMode="numeric" className="h-10 w-24 bg-white text-base tabular-nums" aria-describedby="days-hint"/><span>日</span><small id="days-hint" className="text-muted-foreground">1〜100日</small></div>
 <div id="presets" className="presets" role="group" aria-label="公開期間の候補">{[1,7,14,30,60,100].map(n=><Button key={n} type="button" data-days={n} aria-pressed={n===7} variant="outline" size="sm">{n}日</Button>)}</div></div>
 <div className="border-t pt-5"><label className="flex cursor-pointer items-center gap-2.5 font-medium" htmlFor="spa"><input id="spa" type="checkbox" defaultChecked aria-describedby="spa-hint" className="size-4 accent-primary"/><span>SPAルーティング</span></label><p id="spa-hint" className="mt-1 pl-[1.65rem] text-sm text-muted-foreground">ページが見つからないときはトップページを表示</p></div></div></div>
