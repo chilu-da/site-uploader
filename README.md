@@ -5,7 +5,7 @@
 
 リンク: https://site-uploader.chilu.workers.dev/
 
-## Macで起動
+## ローカル
 
 Python 3.10以上で、プロジェクトのフォルダをターミナルで開いて実行します。
 
