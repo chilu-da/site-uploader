@@ -7,9 +7,11 @@
   --font-sans: "Chilu UI JP", "Kosugi", "Noto Sans JP", system-ui, -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
   --color-background: #ffffff; --color-foreground: #1F2021;
   --color-card: #ffffff; --color-card-foreground: #1F2021;
-  --color-primary: #1F2021; --color-primary-foreground: #ffffff;
+  --color-primary: #66A2DE; --color-primary-foreground: #1F2021;
+  --color-primary-border: #174E82; --color-primary-hover: #8BB9E6; --color-primary-active: #5A97D4;
+  --color-primary-ink: #174E82; --color-primary-wash: #F2F7FC;
   --color-secondary: #F1F2F2; --color-secondary-foreground: #323436;
-  --color-muted-foreground: #616466; --color-accent: #F1F2F2; --color-accent-foreground: #1F2021;
+  --color-muted-foreground: #616466; --color-accent: #EAF3FB; --color-accent-foreground: #174E82;
   --color-ring: #2469A7; --color-destructive: #a43240; --color-input: #797D80; --color-border: #DADCDD;
 }
 @layer base {
@@ -34,10 +36,10 @@
 
   .upload-layout {@apply grid gap-6 p-5 sm:p-7;grid-template-columns:minmax(0,1fr)}
   @media (min-width:50rem){.upload-layout {grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:2.5rem;}}
-  .dropzone {@apply relative flex min-w-0 flex-col items-center justify-center rounded-xl border border-dashed px-3 py-6 text-center;min-height:16rem;border-color:#797D80;background-color:#F7F8F8;}
-  .dropzone.dragging {background:#F0F6FB;outline:2px solid var(--color-ring);outline-offset:-2px;}
+  .dropzone {@apply relative flex min-w-0 flex-col items-center justify-center rounded-xl border border-dashed px-3 py-6 text-center;min-height:16rem;border-color:var(--color-ring);background-color:var(--color-primary-wash);}
+  .dropzone.dragging {background:var(--color-accent);outline:2px solid var(--color-ring);outline-offset:-2px;}
   .dropzone:has(#file:focus-visible) .picker {outline:2px solid var(--color-ring);outline-offset:3px;}
-  .drop-icon {display:block;color:var(--color-foreground);}
+  .drop-icon {display:block;color:var(--color-primary-ink);}
   .presets {@apply mt-3 flex flex-wrap gap-1.5;}
   .presets button {@apply h-8 shadow-none;min-width:2.4rem;padding:0 .55rem;font-variant-numeric:tabular-nums;}
 
@@ -45,14 +47,15 @@
   .feedback-error {@apply mb-4 rounded-lg border px-3 py-2 text-sm;text-wrap:pretty;color:#862333;background:#fff4f5;border-color:#efc4cb;}
   .action-bar {@apply flex flex-wrap items-center justify-between gap-3 border-t px-5 py-4 sm:px-7;}
   .publish {min-width:8.25rem;}
-  .result {@apply rounded-xl border px-5 py-4;background:#F6F7F7;border-color:#CED1D2;}
+  .result {@apply rounded-xl border px-5 py-4;background:var(--color-primary-wash);border-color:#C0D8EE;}
+  .result svg {color:var(--color-primary-ink);}
   .result-link {@apply flex flex-wrap items-center gap-2;}.result-link input {flex:1 1 15rem;}
   .sites-wrap {@apply mt-10;}
   .count {@apply rounded-md bg-secondary px-2 text-xs font-medium text-secondary-foreground;}.count:empty {display:none}
   .empty {@apply p-5 text-sm text-muted-foreground sm:px-6;}
   .site-row {@apply flex min-w-0 flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6;}.site-row+.site-row{border-top:1px solid var(--color-border);}
   .site-name {@apply block wrap-anywhere text-base font-semibold;}
-  .site-url {@apply wrap-anywhere text-sm text-primary underline underline-offset-2;}
+  .site-url {@apply wrap-anywhere text-sm text-primary-ink underline underline-offset-2;}
   .site-meta {@apply mt-1 text-xs text-muted-foreground;}
   .row-actions {@apply flex gap-1.5;}.delete-site {color:#963846;}
   .support {@apply mt-4 border-y px-1;}.support summary {@apply flex list-none items-center gap-2 py-3 text-sm font-medium;}.support summary::-webkit-details-marker{display:none}.support[open] summary>span {transform:rotate(180deg);}
@@ -61,4 +64,11 @@
 }
 
 /* Pressed state must win over the shadcn outline color utilities. */
-.presets button[aria-pressed=true] {background:#1F2021;color:#FFFFFF;border-color:#1F2021;}
+.presets button[aria-pressed=true] {
+  background:var(--color-primary);color:var(--color-primary-foreground);border-color:var(--color-primary-border);
+}
+.presets button[aria-pressed=true]:hover {background:var(--color-primary-hover);}
+.presets button[aria-pressed=true]:active {background:var(--color-primary-active);}
+
+/* Keep the destructive action distinguishable from ordinary accent actions. */
+.delete-site:hover {color:#963846;background:#FFF4F5;}
