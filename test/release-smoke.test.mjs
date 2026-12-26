@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import worker from '../cloudflare/worker.mjs';
+import {verifyContent, verifyAdmin, verifyAll} from '../scripts/chilu-release-smoke.mjs';
+
+const admin = 'https://site-uploader.chilu.dev';
+const content = 'https://site-uploader-content.chilu.dev';
+const types = {'/':'text/html','/app.js':'application/javascript','/style.css':'text/css','/favicon.svg':'image/svg+xml'};
+const server = change => async (url, options) => {
+  assert.equal(options.method,'GET');
+  assert.equal(options.redirect,'error');
+  const u = new URL(url);
+  assert.ok([admin,content].includes(u.origin));
+  let r;
+  if (u.origin === content) {
+    assert.ok(u.pathname === '/' || /^\/s\/[0-9a-f]{32}\/$/.test(u.pathname));
+    r = await worker.fetch(new Request(url), { MODE:'content', ADMIN_BASE:admin+'/', CONTENT_BASE:content,
+      SITES:{ async get() { return null; } } });
+  } else {
+    assert.ok(Object.hasOwn(types,u.pathname));
+    const file = u.pathname === '/' ? '/index.html' : u.pathname;
+    r = new Response(readFileSync(new URL('../web'+file,import.meta.url)),{headers:{'content-type':types[u.pathname]}});
+  }
+  return change ? change(u,r) : r;
+};
+test('content verification is independent of admin deployment and checks no writes',async()=>{
+  const calls=[];
+  await verifyContent(server((u,r)=>{calls.push(u);return r;}));
+  assert.equal(calls.length,2);assert.ok(calls.every(u=>u.origin===content));
+  assert.ok(calls.some(u=>/^\/s\/[0-9a-f]{32}\/$/.test(u.pathname)));
+});
+test('appropriate content 404 status and correct admin back link/bytes are required before admin deployment',async()=>{
+  await assert.rejects(()=>verifyContent(server((u,r)=>new Response('missing',{status:200,headers:{'content-type':'text/html'}}))),/Unexpected deployed status/);
+  await assert.rejects(()=>verifyContent(server((u,r)=>new Response('<a href="https://site-uploader.chilu.workers.dev/">back</a>',{status:404,headers:{'content-type':'text/html'}}))),/response bytes differ/);
+  await assert.rejects(()=>verifyContent(server((u,r)=>new Response('<a href="'+admin+'/">back</a>',{status:404,headers:{'content-type':'text/html'}}))),/response bytes differ/);
+  await assert.rejects(()=>verifyContent(server((u,r)=>u.pathname==='/'?r:new Response('KV failed',{status:500}))),/Unexpected deployed status/);
+});
+test('admin verification compares the exact build HTML, CSS, JS, and favicon bytes',async()=>{
+  const calls=[];
+  await verifyAll(server((u,r)=>{calls.push([u.origin,u.pathname]);return r;}));
+  assert.equal(calls.length,6);
+  assert.deepEqual(calls.filter(([origin])=>origin===admin).map(([,p])=>p),['/','/style.css','/app.js','/favicon.svg']);
+});
+test('old admin content with the expected title, or stale JS/CSS/favicon, never passes',async()=>{
+  for (const path of Object.keys(types)) {
+    const body=path==='/'?'<title>サイトアップローダー</title>':path==='/favicon.svg'?'<svg></svg>':'old build';
+    await assert.rejects(()=>verifyAdmin(server((u,r)=>u.pathname===path?new Response(body,{headers:{'content-type':types[path]}}):r)),/response bytes differ/);
+  }
+});

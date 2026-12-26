@@ -68,11 +68,13 @@ function setup({ env = {}, zones = [zone], accountZones = [zone], workers = [], 
     let key, result;
     if (u.pathname === '/client/v4/zones') {
       assert.equal(u.searchParams.get('account.id'), ACCOUNT);
+      assert.equal(u.searchParams.get('page'), '1');
+      assert.equal(u.searchParams.get('per_page'), '50');
       if (u.searchParams.get('name') === 'chilu.dev') { key = 'zones'; result = zones; }
       else {
         assert.equal(u.searchParams.has('name'), false);
         assert.equal(u.searchParams.get('page'), '1');
-        assert.equal(u.searchParams.get('per_page'), '100');
+        assert.equal(u.searchParams.get('per_page'), '50');
         key = 'account-zones'; result = accountZones;
       }
     } else if (u.pathname === '/client/v4/accounts/' + ACCOUNT + '/workers/workers') {
@@ -109,7 +111,7 @@ function setup({ env = {}, zones = [zone], accountZones = [zone], workers = [], 
     }
     const override = responseOverrides[key] ?? {};
     return { ok: override.ok ?? true, status: override.status ?? 200,
-      json: async () => ({ success: true, result, ...(['workers','account-zones'].includes(key) ? { result_info: pageInfo(result) } : {}), ...override.data }) };
+      json: async () => ({ success: true, errors: [], result, ...(['workers','account-zones','zones','wildcard'].includes(key) || ['domain:', 'aliases:', 'dns:'].some(p => key.startsWith(p)) ? { result_info: pageInfo(result) } : {}), ...override.data }) };
   };
   const run = () => preflight({ env: { ...defaults, ...env } }, fetch,
     (path, contents) => writes.push({ path, contents }));
@@ -178,7 +180,7 @@ test('partial, malformed, or cursor-paginated list fails closed', async () => {
   const key = 'domain:' + primary.hostname;
   await rejects({ responseOverrides: { [key]: { data: { result: null } } } }, /Invalid Cloudflare list response/);
   for (const result_info of [{ total_pages: 2 }, { cursor: 'more' }, { count: 1 }]) {
-    await rejects({ responseOverrides: { [key]: { data: { result_info } } } }, /Incomplete Cloudflare list/);
+    await rejects({ responseOverrides: { [key]: { data: { result_info } } } }, /Incomplete or ambiguous Cloudflare list/);
   }
 });
 test('an exactly matched already-bound production domain may be redeployed', async () => {
@@ -214,7 +216,7 @@ test('either uploader hostname can block both deployments', async () => {
 
 test('Worker absence must be proven in a complete unique inventory, including error responses', async () => {
   for (const result_info of [null, {}, {page:2,per_page:100,count:0,total_count:0,total_pages:1}, {page:1,per_page:100,count:0,total_count:1,total_pages:1}, {page:1,per_page:100,count:0,total_count:0,total_pages:2}, {page:1,per_page:100,count:0,total_count:0,total_pages:0,cursor:'more'}]) {
-    await rejects({responseOverrides:{workers:{data:{result_info}}}}, /Incomplete Worker\/zone inventory/);
+    await rejects({responseOverrides:{workers:{data:{result_info}}}}, /Incomplete or ambiguous Cloudflare list/);
   }
   await rejects({responseOverrides:{workers:{ok:false,status:403,data:{success:false}}}}, /HTTP 403/);
   for (const workers of [[{id:'x',name:'unrelated'}], [{id:WORKER_ID,name:'a'},{id:WORKER_ID,name:'b'}], [{id:WORKER_ID,name:'a'},{id:'9'.repeat(32),name:'A'}]]) {
@@ -272,7 +274,7 @@ test('existing Worker requires all independently verified account zones and must
   const all={...ex,accountZones:[zone,other],env:{...ex.env,VERIFIED_ZONE_IDS:ZONE+','+OTHER_ZONE}};
   await rejects({...all,otherRoutes:{[OTHER_ZONE]:[{pattern:'legacy.example.net/*',script:primary.service}]}}, /Existing normal Worker route uses target service/);
   await rejects({...all,responseOverrides:{['routes:'+OTHER_ZONE]:{ok:false,status:403,data:{success:false}}}}, /HTTP 403/);
-  await rejects({...all,responseOverrides:{'account-zones':{data:{result_info:null}}}}, /Incomplete Worker\/zone inventory/);
+  await rejects({...all,responseOverrides:{'account-zones':{data:{result_info:null}}}}, /Incomplete or ambiguous Cloudflare list/);
   await setup(all).run();
 });
 
@@ -290,6 +292,26 @@ test('each uploader Worker gets an independent pin and second publish rechecks o
   await rejects(contentState,/Unexpected existing Worker binding/);
 });
 
+
+test('every paginated endpoint requires complete typed metadata; malformed envelopes fail closed', async () => {
+  const keys=['zones','workers','domain:'+primary.hostname,'aliases:'+primary.service,'dns:'+primary.hostname,'wildcard'];
+  for (const key of keys) {
+    const n=key === 'zones' ? 1 : 0;
+    const info={page:1,per_page:100,count:n,total_count:n,total_pages:n ? 1 : 0};
+    for (const result_info of [undefined,null,{},[], {...info,total_count: Math.max(0,n-1),count:n+1}, {...info,total_count:n+1}, {...info,per_page:'100'}, {...info,total_pages:2}, {...info,cursor:0}, {...info,page:'1'}, {...info,total_count:-1}]) {
+      await rejects({responseOverrides:{[key]:{data:{result_info}}}}, /Incomplete or ambiguous Cloudflare list/);
+    }
+    for (const data of [{errors:undefined},{errors:null},{errors:{}},{errors:[{}]},{success:'true'}]) {
+      await rejects({responseOverrides:{[key]:{data}}}, /Cloudflare preflight failed/);
+    }
+  }
+  // An unpaginated routes response may omit metadata; if present it must agree.
+  await setup().run();
+  await rejects({responseOverrides:{routes:{data:{result_info:{page:1,count:0,total_count:1,per_page:100,total_pages:1}}}}}, /Incomplete or ambiguous Cloudflare list/);
+  await rejects({responseOverrides:{routes:{data:{errors:'[]'}}}}, /Cloudflare preflight failed/);
+  await rejects({responseOverrides:{workers:{ok:1}}}, /Cloudflare preflight failed/);
+});
+
 test('the same pinned preflight runs before dry-run and again before the real deployment', () => {
   const calls = [...workflow.matchAll(/node "\$RUNNER_TEMP\/chilu-deploy-preflight\.mjs"/g)].map(m => m.index);
   const dryRun = workflow.indexOf('--dry-run');
@@ -298,6 +320,8 @@ test('the same pinned preflight runs before dry-run and again before the real de
   assert.ok(calls[0] < dryRun && dryRun < calls[1] && calls[1] < deploy);
   assert.ok(calls[2] > deploy && calls[2] < workflow.indexOf('--keep-vars', deploy + 1));
   assert.match(workflow, /PREFLIGHT_SERVICE=site-uploader node/);
+  const contentSmoke = workflow.indexOf('node scripts/chilu-release-smoke.mjs content');
+  assert.ok(deploy < contentSmoke && contentSmoke < calls[2], 'the live content endpoint must pass before admin publication');
   assert.equal((workflow.match(/vars\.CHILU_VERIFIED_STORAGE_ID/g) ?? []).length, 2);
   assert.equal((workflow.match(/vars\.CHILU_VERIFIED_STORAGE_NAME/g) ?? []).length, 2);
   assert.equal((workflow.match(/vars\.CHILU_VERIFIED_ACCOUNT_ID/g) ?? []).length, 2);

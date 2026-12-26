@@ -40,6 +40,7 @@ jobs:
       - run: node --test test/deploy-chilu-dev.test.mjs
       - run: python -m unittest -v test_uploader
       - run: npm ci --prefix ui && npm run build --prefix ui
+      - run: node --test test/release-smoke.test.mjs
       - name: Verify destination account, zone and shared KV
         env:
           DESTINATION_ACCOUNT_ID: ${{ inputs.account_id }}
@@ -74,24 +75,32 @@ jobs:
               redirect: 'error',
             });
             const data = await response.json().catch(() => null);
-            if (!response.ok || data?.success !== true || (data.errors?.length ?? 0) !== 0) throw new Error('Cloudflare preflight failed (HTTP ' + response.status + ') at ' + path);
+            if (response.ok !== true || data?.success !== true || !Array.isArray(data.errors) ||
+                data.errors.length !== 0 || !Object.hasOwn(data, 'result')) {
+              throw new Error('Cloudflare preflight failed (HTTP ' + response.status + ') at ' + path);
+            }
             return data;
           };
-          const list = async path => {
+          const list = async (path, paged = true) => {
             const data = await request(path);
-            if (!Array.isArray(data.result)) throw new Error('Invalid Cloudflare list response at ' + path);
-            // Never interpret a partial/ambiguous list as evidence that a resource is absent.
-            const info = data.result_info;
-            if (info != null && (typeof info !== 'object' || Array.isArray(info) ||
-              info.cursor || info.prev_cursor || (info.page != null && info.page !== 1) ||
-              (info.total_pages != null && info.total_pages > 1) ||
-              (info.count != null && info.count !== data.result.length) ||
-              (info.total_count != null && info.total_count > data.result.length))) {
-              throw new Error('Incomplete Cloudflare list response; review all records at ' + path);
+            const items = data.result, info = data.result_info;
+            if (!Array.isArray(items)) throw new Error('Invalid Cloudflare list response at ' + path);
+            // Missing or inconsistent metadata makes absence unprovable. The documented
+            // ordinary-routes endpoint is unpaginated; if it includes metadata, validate it.
+            if (paged || info !== undefined) {
+              const n = items.length;
+              if (!info || typeof info !== 'object' || Array.isArray(info) || info.page !== 1 ||
+                  info.count !== n || info.total_count !== n ||
+                  !Number.isSafeInteger(info.per_page) || info.per_page < Math.max(n, 1) ||
+                  !(info.total_pages === 1 || (n === 0 && info.total_pages === 0)) ||
+                  (info.cursor !== undefined && info.cursor !== null && info.cursor !== '') ||
+                  (info.prev_cursor !== undefined && info.prev_cursor !== null && info.prev_cursor !== '')) {
+                throw new Error('Incomplete or ambiguous Cloudflare list response: ' + path);
+              }
             }
-            return data.result;
+            return items;
           };
-          const zones = await list('/zones?name=chilu.dev&account.id=' + account);
+          const zones = await list('/zones?name=chilu.dev&account.id=' + account + '&page=1&per_page=50');
           if (zones.length !== 1 || zones[0]?.name !== 'chilu.dev' || zones[0]?.status !== 'active' ||
               zones[0]?.account?.id !== account || !validId(zones[0]?.id)) {
             throw new Error('The destination account does not own the uniquely identified active chilu.dev zone');
@@ -105,20 +114,6 @@ jobs:
           // is never safe automatically. Also reject unexpected domains attached to the
           // intended Worker so Wrangler cannot remove existing aliases.
 
-          // The Workers API exposes immutable IDs and route-affecting settings.
-          // Do not trust absence in a list unless all page metadata proves completeness.
-          const completeList = async path => {
-            const data = await request(path);
-            const items = data.result, info = data.result_info;
-            if (!Array.isArray(items) || !info || typeof info !== 'object' || Array.isArray(info) ||
-                info.page !== 1 || !Number.isSafeInteger(info.per_page) || info.per_page < 1 ||
-                items.length > info.per_page || info.count !== items.length ||
-                info.total_count !== items.length || ![0, 1].includes(info.total_pages) ||
-                (items.length > 0 && info.total_pages !== 1) || info.cursor || info.prev_cursor) {
-              throw new Error('Incomplete Worker/zone inventory: ' + path);
-            }
-            return items;
-          };
           const configuredTargets = [{"hostname":"site-uploader.chilu.dev","service":"site-uploader",pin:process.env.VERIFIED_ADMIN_WORKER_ID},{"hostname":"site-uploader-content.chilu.dev","service":"site-uploader-content",pin:process.env.VERIFIED_CONTENT_WORKER_ID}];
           // NEW is an administrator's explicit no-existing-Worker assertion. Otherwise pin
           // the immutable Worker ID checked independently, never a name or a dispatch value.
@@ -129,7 +124,7 @@ jobs:
           const requestedService = process.env.PREFLIGHT_SERVICE;
           if (requestedService && !configuredTargets.some(t => t.service === requestedService)) throw new Error('Unknown internal preflight target');
           const targets = configuredTargets.filter(t => !requestedService || t.service === requestedService);
-          const workers = await completeList('/accounts/' + account + '/workers/workers?page=1&per_page=100');
+          const workers = await list('/accounts/' + account + '/workers/workers?page=1&per_page=100');
           if (workers.some(w => !validId(w?.id) || typeof w.name !== 'string' || !w.name || w.name !== w.name.trim()) ||
               new Set(workers.map(w => w.id)).size !== workers.length ||
               new Set(workers.map(w => w.name.toLowerCase())).size !== workers.length) {
@@ -178,7 +173,7 @@ jobs:
             const verifiedZones = (process.env.VERIFIED_ZONE_IDS || '').split(',').map(s => s.trim());
             if (verifiedZones.some(id => !validId(id)) || new Set(verifiedZones).size !== verifiedZones.length ||
                 !verifiedZones.includes(zone.id)) throw new Error('Set independently verified full account zone IDs before updating any existing Worker');
-            routeZones = await completeList('/zones?account.id=' + account + '&page=1&per_page=100');
+            routeZones = await list('/zones?account.id=' + account + '&page=1&per_page=50');
             if (routeZones.some(z => !validId(z?.id) || z.account?.id !== account || typeof z.name !== 'string' || !z.name) ||
                 new Set(routeZones.map(z => z.id)).size !== routeZones.length ||
                 routeZones.length !== verifiedZones.length ||
@@ -188,7 +183,7 @@ jobs:
             }
           }
           for (const routeZone of routeZones) {
-            const routes = await list('/zones/' + routeZone.id + '/workers/routes');
+            const routes = await list('/zones/' + routeZone.id + '/workers/routes', false);
             for (const route of routes) {
               if (typeof route?.pattern !== 'string' || !route.pattern ||
                   (route.script != null && typeof route.script !== 'string')) throw new Error('Unknown Worker route format');
@@ -274,15 +269,12 @@ jobs:
         run: |
           PREFLIGHT_SERVICE='' node "$RUNNER_TEMP/chilu-deploy-preflight.mjs"
           npx --yes wrangler@4.171.0 deploy --config cloudflare/wrangler.content.json --keep-vars --message "chilu.dev ${GITHUB_SHA}"
+          # A bad content service must not be followed by publishing the admin UI.
+          node scripts/chilu-release-smoke.mjs content
           # Recheck the administrative service just before publish. The content Worker
           # may have been newly created above and therefore no longer matches its NEW pin.
           PREFLIGHT_SERVICE=site-uploader node "$RUNNER_TEMP/chilu-deploy-preflight.mjs"
           npx --yes wrangler@4.171.0 deploy --config cloudflare/wrangler.admin.json --keep-vars --message "chilu.dev ${GITHUB_SHA}"
-      - name: Verify published URLs
+      - name: Verify deployed administrative build and content endpoint
         if: inputs.operation == 'publish'
-        run: |
-          curl --retry 8 --retry-all-errors --retry-delay 10 --fail --silent --show-error https://site-uploader.chilu.dev/ | grep -F '<title>サイトアップローダー</title>'
-          curl --retry 8 --retry-all-errors --retry-delay 10 --fail --silent --show-error https://site-uploader.chilu.dev/favicon.svg | grep -F '<svg'
-          code="$(curl --silent --show-error --retry 8 --retry-all-errors --retry-delay 10 -o /tmp/uploader-missing.html -w '%{http_code}' https://site-uploader-content.chilu.dev/)"
-          test "$code" = 404
-          grep -F 'https://site-uploader.chilu.dev/' /tmp/uploader-missing.html
+        run: node scripts/chilu-release-smoke.mjs all
