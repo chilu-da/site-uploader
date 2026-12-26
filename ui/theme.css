@@ -5,18 +5,35 @@
 @font-face {font-family:"Chilu UI JP";src:local("Noto Sans JP Regular"),local("Noto Sans CJK JP Regular"),url("/ui-jp.woff") format("woff");font-weight:400;font-style:normal;font-display:swap;}
 @theme {
   --font-sans: "Chilu UI JP", "Kosugi", "Noto Sans JP", system-ui, -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
-  --color-background: #ffffff; --color-foreground: #1F2021;
-  --color-card: #ffffff; --color-card-foreground: #1F2021;
+  --color-background: #1F2021; --color-foreground: #FFFFFF;
+  --color-card: #2C2D2E; --color-card-foreground: #FFFFFF;
   --color-primary: #66A2DE; --color-primary-foreground: #1F2021;
-  --color-primary-border: #174E82; --color-primary-hover: #8BB9E6; --color-primary-active: #5A97D4;
-  --color-primary-ink: #174E82; --color-primary-wash: #F2F7FC;
-  --color-secondary: #F1F2F2; --color-secondary-foreground: #323436;
-  --color-muted-foreground: #616466; --color-accent: #EAF3FB; --color-accent-foreground: #174E82;
-  --color-ring: #2469A7; --color-destructive: #a43240; --color-input: #797D80; --color-border: #DADCDD;
+  --color-primary-border: #66A2DE; --color-primary-hover: #8BB9E6; --color-primary-active: #5A97D4;
+  --color-primary-ink: #A5CCF2; --color-primary-wash: #252F38;
+  --color-secondary: #3B3C3D; --color-secondary-foreground: #FFFFFF;
+  --color-muted-foreground: #A3A4A4; --color-accent: #3B3C3D; --color-accent-foreground: #FFFFFF;
+  --color-ring: #66A2DE; --color-destructive: #DE6666; --color-destructive-foreground: #1F2021; --color-input: #8D8E8F; --color-border: #535455;
+  --color-error-ink: #FFB6BC; --color-error-wash: #4B2B2F; --color-error-border: #AA626A;
+  --color-result-border: #535F69;
+}
+:root {color-scheme:dark;}
+/* Explicit light preference is the only override; older or unknown clients remain dark. */
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme:light;
+    --color-background: #FFFFFF; --color-foreground: #1F2021;
+    --color-card: #FFFFFF; --color-card-foreground: #1F2021;
+    --color-primary-border: #174E82; --color-primary-ink: #174E82; --color-primary-wash: #F2F7FC;
+    --color-secondary: #F1F2F2; --color-secondary-foreground: #323436;
+    --color-muted-foreground: #616466; --color-accent: #EAF3FB; --color-accent-foreground: #174E82;
+    --color-ring: #2469A7; --color-destructive: #a43240; --color-destructive-foreground: #FFFFFF; --color-input: #797D80; --color-border: #DADCDD;
+    --color-error-ink: #862333; --color-error-wash: #FFF4F5; --color-error-border: #EFC4CB;
+    --color-result-border: #C0D8EE;
+  }
 }
 @layer base {
   *, ::before, ::after { border-color: var(--color-border); }
-  body {background: #FFFFFF; color:var(--color-foreground); color-scheme:light; font-family:var(--font-sans); line-height:1.6;}
+  body {background:var(--color-background); color:var(--color-foreground); font-family:var(--font-sans); line-height:1.6;}
   [hidden] {display:none !important}
   button, summary, .picker { cursor: pointer; }
   button:disabled { cursor:not-allowed; }
@@ -26,9 +43,6 @@
 }
 @layer components {
   .uploader-shell {width:min(100%,66rem);margin-inline:auto;padding:clamp(1.5rem,5vw,4.5rem) clamp(1rem,4.5vw,3.5rem) 4rem;}
-  .app-head {display:flex;align-items:center;gap:clamp(.5rem,1.6vw,1rem);padding-bottom:clamp(1.25rem,3vw,2rem);}
-  .app-head img {width:clamp(2.1rem,5vw,3rem);height:auto;flex:none;}
-  .app-head h1 {font-size:clamp(1.45rem,3.8vw,2.35rem);font-weight:700;line-height:1.35;letter-spacing:-.025em;overflow-wrap:anywhere;}
   .presets button[aria-pressed=true] {font-weight:700;}
   .presets button[aria-pressed=true]::before {content:"";width:.3rem;height:.3rem;background:currentColor;border-radius:50%;}
   .presets button {min-height:2.5rem;transition:background-color 200ms ease,color 200ms ease;}
@@ -44,10 +58,10 @@
   .presets button {@apply h-8 shadow-none;min-width:2.4rem;padding:0 .55rem;font-variant-numeric:tabular-nums;}
 
   .selected-file {@apply mx-5 mb-5 flex items-center gap-3 rounded-lg bg-accent p-3 sm:mx-7;}
-  .feedback-error {@apply mb-4 rounded-lg border px-3 py-2 text-sm;text-wrap:pretty;color:#862333;background:#fff4f5;border-color:#efc4cb;}
+  .feedback-error {@apply mb-4 rounded-lg border px-3 py-2 text-sm;text-wrap:pretty;color:var(--color-error-ink);background:var(--color-error-wash);border-color:var(--color-error-border);}
   .action-bar {@apply flex flex-wrap items-center justify-between gap-3 border-t px-5 py-4 sm:px-7;}
   .publish {min-width:8.25rem;}
-  .result {@apply rounded-xl border px-5 py-4;background:var(--color-primary-wash);border-color:#C0D8EE;}
+  .result {@apply rounded-xl border px-5 py-4;background:var(--color-primary-wash);border-color:var(--color-result-border);}
   .result svg {color:var(--color-primary-ink);}
   .result-link {@apply flex flex-wrap items-center gap-2;}.result-link input {flex:1 1 15rem;}
   .sites-wrap {@apply mt-10;}
@@ -57,9 +71,9 @@
   .site-name {@apply block wrap-anywhere text-base font-semibold;}
   .site-url {@apply wrap-anywhere text-sm text-primary-ink underline underline-offset-2;}
   .site-meta {@apply mt-1 text-xs text-muted-foreground;}
-  .row-actions {@apply flex gap-1.5;}.delete-site {color:#963846;}
+  .row-actions {@apply flex gap-1.5;}.delete-site {color:var(--color-error-ink);}
   .support {@apply mt-4 border-y px-1;}.support summary {@apply flex list-none items-center gap-2 py-3 text-sm font-medium;}.support summary::-webkit-details-marker{display:none}.support[open] summary>span {transform:rotate(180deg);}
-  dialog {@apply m-auto max-w-sm rounded-xl border bg-white p-6;box-shadow:0 2px 32px rgb(31 32 33 / 5.5%);width:calc(100% - 2rem);}dialog::backdrop{background:#1F202166;}
+  dialog {@apply m-auto max-w-sm rounded-xl border bg-card p-6;color:var(--color-card-foreground);box-shadow:0 2px 32px rgb(31 32 33 / 5.5%);width:calc(100% - 2rem);}dialog::backdrop{background:#1F202166;}
   @media(max-width:30rem){.action-bar{align-items:stretch;flex-direction:column}.dropzone {min-height:13rem}.result-link input{flex-basis:100%}}
 }
 
@@ -71,4 +85,4 @@
 .presets button[aria-pressed=true]:active {background:var(--color-primary-active);}
 
 /* Keep the destructive action distinguishable from ordinary accent actions. */
-.delete-site:hover {color:#963846;background:#FFF4F5;}
+.delete-site:hover {color:var(--color-error-ink);background:var(--color-error-wash);}

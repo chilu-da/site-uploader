@@ -12,7 +12,7 @@ const {spawn}=require('node:child_process'), fs=require('node:fs'),os=require('n
  page.setDefaultTimeout(6000);
  const q=s=>page.locator(s), msg=t=>console.log('PASS: '+t);
  await page.goto(home); await page.getByText(/HTML \/ ZIP.*100 MB/).waitFor(); assert.equal(await q('#publish').isDisabled(),true);
- await page.emulateMedia({reducedMotion:'reduce'});
+ await page.emulateMedia({reducedMotion:'reduce',colorScheme:'light'});
  const buttonStyle=selector=>q(selector).evaluate(el=>{const s=getComputedStyle(el);return [s.color,s.backgroundColor,s.borderTopColor];});
  const primaryStyle=['rgb(31, 32, 33)','rgb(102, 162, 222)','rgb(23, 78, 130)'];
  const luminance=color=>color.match(/\d+/g).slice(0,3).map((v,i)=>{const c=Number(v)/255;return [0.2126,0.7152,0.0722][i]*(c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4);}).reduce((a,b)=>a+b,0);
@@ -23,6 +23,20 @@ const {spawn}=require('node:child_process'), fs=require('node:fs'),os=require('n
  assert.ok(contrast(fg,bg)>=4.5,'text contrast '+selector);
  assert.ok(contrast(border,'rgb(255, 255, 255)')>=3,'control boundary '+selector);
  };
+ // System light/dark changes are immediate, without local-state or UI toggles.
+ const bodyColors=()=>page.evaluate(()=>{const s=getComputedStyle(document.body);return [s.color,s.backgroundColor,getComputedStyle(document.documentElement).colorScheme];});
+ assert.deepEqual(await bodyColors(),['rgb(31, 32, 33)','rgb(255, 255, 255)','light']);
+ await page.emulateMedia({colorScheme:'dark'});
+ assert.deepEqual(await bodyColors(),['rgb(255, 255, 255)','rgb(31, 32, 33)','dark']);
+ for(const selector of ['#days','.picker','[data-days="7"]']) {
+  const [fg,bg]=await buttonStyle(selector);
+  assert.ok(contrast(fg,bg)>=4.5,'dark contrast '+selector);
+ }
+ assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'),'/favicon.svg');
+ assert.equal(await page.getByRole('button',{name:/テーマ|外観|モード/}).count(),0);
+ await page.emulateMedia({colorScheme:'light'});
+ assert.deepEqual(await bodyColors(),['rgb(31, 32, 33)','rgb(255, 255, 255)','light']);
+ msg('automatic dark/light palette, contrast, favicon and no theme switch');
  await verifyPrimary('.picker');await verifyPrimary('[data-days="7"]');
  await q('[data-days="14"]').click();await verifyPrimary('[data-days="14"]',true);
  await page.mouse.move(0,0);await verifyPrimary('[data-days="14"]');

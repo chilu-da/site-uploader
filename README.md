@@ -47,6 +47,18 @@ npx wrangler deploy --config cloudflare/wrangler.admin.json
 
 発行されたアップロード用URLを開いて利用できます。
 
+### chilu.dev へ移行
+
+新しいアカウントで作成済みの共有KV IDを指定して、管理用と公開用のWorkerを別オリジンにデプロイします。旧アカウントのWorkerやKVは削除・上書きしません。旧URLは元のKVを参照するため、既存のアップロードを公開期限まで維持できます。
+
+```sh
+python3 cloudflare/configure.py <new-account-kv-id> https://site-uploader-content.chilu.dev --admin-domain site-uploader.chilu.dev --content-domain site-uploader-content.chilu.dev
+npx wrangler deploy --config cloudflare/wrangler.content.json
+npx wrangler deploy --config cloudflare/wrangler.admin.json
+```
+
+管理画面の外観はOSの配色設定に追従します。ライト設定以外はダークを使用し、アプリ内の切替操作はありません。
+
 サイトごとに独立したオリジンを使う場合、配信専用の独自ドメインでワイルドカードDNS・Workerルートを設定し、`configure.py` に `--site-url-template 'https://{id}.sites.example.com'` を追加してください。管理用と配信用のオリジンを同一にしないでください。
 
 ## テスト
