@@ -351,3 +351,15 @@ test('accept only the observed success envelopes on Worker inventories', async (
   await rejects({responseOverrides:{workers:{data:raw(0,0)}}},/Incomplete or ambiguous/);
   await rejects({responseOverrides:{zones:{data:{result_info:compact(1,50)}}}},/Incomplete or ambiguous/);
 });
+
+
+test('null-only pagination variations never loosen a conventional success envelope', async () => {
+  const key = 'domain:'+primary.hostname;
+  const compact = { page:1, per_page:100, count:0, total_count:0 };
+  const empty = { ...compact, per_page:0, total_pages:0 };
+  for(const errors of [[],null]) for(const messages of [[],undefined]) {
+    await rejects({responseOverrides:{[key]:{data:{errors,messages,result_info:compact}}}},/preflight failed|Incomplete or ambiguous/);
+    await rejects({responseOverrides:{[key]:{data:{errors,messages,result_info:empty}}}},/preflight failed|Incomplete or ambiguous/);
+  }
+  for(const info of [compact,empty]) await rejects({responseOverrides:{[key]:{data:{errors:[],messages:null,result_info:info}}}},/Incomplete or ambiguous/);
+});
