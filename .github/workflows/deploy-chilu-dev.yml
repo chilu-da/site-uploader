@@ -101,11 +101,12 @@ jobs:
               const n = items.length, kind = inventoryKind(path);
               // Both inventories may omit total_pages. A complete first page is still
               // proven by the exact total, result count, and absence of paging cursors.
-              const compact = kind && info && !Object.hasOwn(info, 'total_pages');
+              const liveNull = kind && data.errors === null && data.messages === null;
+              const compact = liveNull && info && !Object.hasOwn(info, 'total_pages');
               const known = ['page','per_page','count','total_count','total_pages','cursor','prev_cursor'];
               if (!info || typeof info !== 'object' || Array.isArray(info) || info.page !== 1 ||
                   info.count !== n || info.total_count !== n ||
-                  !Number.isSafeInteger(info.per_page) || info.per_page < (kind === 'domains' && n === 0 ? 0 : Math.max(n, 1)) ||
+                  !Number.isSafeInteger(info.per_page) || info.per_page < (liveNull && kind === 'domains' && n === 0 ? 0 : Math.max(n, 1)) ||
                   !(compact || info.total_pages === 1 || (n === 0 && info.total_pages === 0)) ||
                   (kind && Object.keys(info).some(k => !known.includes(k))) ||
                   (info.cursor !== undefined && info.cursor !== null && info.cursor !== '') ||
