@@ -69,14 +69,24 @@ jobs:
           // The repository variables are set independently after an administrator checks the
           // app-specific KV in the destination account. Never infer them from dispatch inputs.
           if (!validId(verifiedStorageId) || !verifiedStorageTitle?.trim() || storage !== verifiedStorageId) throw new Error('Missing or mismatched verified Site Uploader KV ID/title; configure the independently confirmed repository variables');
+          const inventoryKind = path => {
+            const endpoint = path.split('?')[0];
+            if (endpoint === '/accounts/' + account + '/workers/workers') return 'workers';
+            if (endpoint === '/accounts/' + account + '/workers/domains') return 'domains';
+            return null;
+          };
           const request = async path => {
             const response = await fetch('https://api.cloudflare.com/client/v4' + path, {
               headers: { Authorization: 'Bearer ' + token },
               redirect: 'error',
             });
             const data = await response.json().catch(() => null);
-            if (response.ok !== true || data?.success !== true || !Array.isArray(data.errors) ||
-                data.errors.length !== 0 || !Object.hasOwn(data, 'result')) {
+            // The Workers service returns explicit nulls on successful inventory reads.
+            // Never infer success from HTTP status or from a missing errors field.
+            const noErrors = Array.isArray(data?.errors) && data.errors.length === 0;
+            const nullInventory = inventoryKind(path) && data?.errors === null && data?.messages === null;
+            if (response.ok !== true || data?.success !== true || (!noErrors && !nullInventory) ||
+                !Object.hasOwn(data, 'result')) {
               throw new Error('Cloudflare preflight failed (HTTP ' + response.status + ') at ' + path);
             }
             return data;
@@ -88,11 +98,16 @@ jobs:
             // Missing or inconsistent metadata makes absence unprovable. The documented
             // ordinary-routes endpoint is unpaginated; if it includes metadata, validate it.
             if (paged || info !== undefined) {
-              const n = items.length;
+              const n = items.length, kind = inventoryKind(path);
+              // Both inventories may omit total_pages. A complete first page is still
+              // proven by the exact total, result count, and absence of paging cursors.
+              const compact = kind && info && !Object.hasOwn(info, 'total_pages');
+              const known = ['page','per_page','count','total_count','total_pages','cursor','prev_cursor'];
               if (!info || typeof info !== 'object' || Array.isArray(info) || info.page !== 1 ||
                   info.count !== n || info.total_count !== n ||
-                  !Number.isSafeInteger(info.per_page) || info.per_page < Math.max(n, 1) ||
-                  !(info.total_pages === 1 || (n === 0 && info.total_pages === 0)) ||
+                  !Number.isSafeInteger(info.per_page) || info.per_page < (kind === 'domains' && n === 0 ? 0 : Math.max(n, 1)) ||
+                  !(compact || info.total_pages === 1 || (n === 0 && info.total_pages === 0)) ||
+                  (kind && Object.keys(info).some(k => !known.includes(k))) ||
                   (info.cursor !== undefined && info.cursor !== null && info.cursor !== '') ||
                   (info.prev_cursor !== undefined && info.prev_cursor !== null && info.prev_cursor !== '')) {
                 throw new Error('Incomplete or ambiguous Cloudflare list response: ' + path);
