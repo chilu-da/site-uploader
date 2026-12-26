@@ -48,6 +48,9 @@ jobs:
           VERIFIED_STORAGE_ID: ${{ vars.CHILU_VERIFIED_STORAGE_ID }}
           RELEASE_OPERATION: ${{ inputs.operation }}
           VERIFIED_STORAGE_NAME: ${{ vars.CHILU_VERIFIED_STORAGE_NAME }}
+          VERIFIED_ADMIN_WORKER_ID: ${{ vars.CHILU_VERIFIED_ADMIN_WORKER_ID }}
+          VERIFIED_CONTENT_WORKER_ID: ${{ vars.CHILU_VERIFIED_CONTENT_WORKER_ID }}
+          VERIFIED_ZONE_IDS: ${{ vars.CHILU_VERIFIED_ZONE_IDS }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CHILU_DEPLOY_TOKEN }}
         run: |
           cat > "$RUNNER_TEMP/chilu-deploy-preflight.mjs" <<'JS'
@@ -101,11 +104,110 @@ jobs:
           // Custom Domain and DNS lookup must both succeed. Reassignment or DNS override
           // is never safe automatically. Also reject unexpected domains attached to the
           // intended Worker so Wrangler cannot remove existing aliases.
-          const targets = [{"hostname":"site-uploader.chilu.dev","service":"site-uploader"},{"hostname":"site-uploader-content.chilu.dev","service":"site-uploader-content"}];
+
+          // The Workers API exposes immutable IDs and route-affecting settings.
+          // Do not trust absence in a list unless all page metadata proves completeness.
+          const completeList = async path => {
+            const data = await request(path);
+            const items = data.result, info = data.result_info;
+            if (!Array.isArray(items) || !info || typeof info !== 'object' || Array.isArray(info) ||
+                info.page !== 1 || !Number.isSafeInteger(info.per_page) || info.per_page < 1 ||
+                items.length > info.per_page || info.count !== items.length ||
+                info.total_count !== items.length || ![0, 1].includes(info.total_pages) ||
+                (items.length > 0 && info.total_pages !== 1) || info.cursor || info.prev_cursor) {
+              throw new Error('Incomplete Worker/zone inventory: ' + path);
+            }
+            return items;
+          };
+          const configuredTargets = [{"hostname":"site-uploader.chilu.dev","service":"site-uploader",pin:process.env.VERIFIED_ADMIN_WORKER_ID},{"hostname":"site-uploader-content.chilu.dev","service":"site-uploader-content",pin:process.env.VERIFIED_CONTENT_WORKER_ID}];
+          // NEW is an administrator's explicit no-existing-Worker assertion. Otherwise pin
+          // the immutable Worker ID checked independently, never a name or a dispatch value.
+          if (configuredTargets.some(t => t.pin !== 'NEW' && !validId(t.pin)) ||
+              new Set(configuredTargets.filter(t => t.pin !== 'NEW').map(t => t.pin)).size !== configuredTargets.filter(t => t.pin !== 'NEW').length) {
+            throw new Error('Set each independently verified Worker pin to NEW or its immutable Worker ID');
+          }
+          const requestedService = process.env.PREFLIGHT_SERVICE;
+          if (requestedService && !configuredTargets.some(t => t.service === requestedService)) throw new Error('Unknown internal preflight target');
+          const targets = configuredTargets.filter(t => !requestedService || t.service === requestedService);
+          const workers = await completeList('/accounts/' + account + '/workers/workers?page=1&per_page=100');
+          if (workers.some(w => !validId(w?.id) || typeof w.name !== 'string' || !w.name || w.name !== w.name.trim()) ||
+              new Set(workers.map(w => w.id)).size !== workers.length ||
+              new Set(workers.map(w => w.name.toLowerCase())).size !== workers.length) {
+            throw new Error('Malformed or duplicate Worker inventory');
+          }
+          const existingByService = new Map();
+          for (const { service, pin } of targets) {
+            const worker = workers.find(w => w.name.toLowerCase() === service);
+            if (pin === 'NEW') {
+              if (worker) throw new Error('Worker already exists for NEW pin: ' + service + '; manual review required');
+              continue;
+            }
+            if (!worker || worker.name !== service || worker.id !== pin) throw new Error('Existing Worker immutable ID mismatch: ' + service);
+            if (worker.subdomain?.enabled !== false || worker.subdomain?.previews_enabled !== false) {
+              throw new Error('Existing workers.dev/preview routing is enabled or unknown for ' + service + '; do not disable it automatically');
+            }
+            const refs = worker.references;
+            if (!Array.isArray(refs?.domains) ||
+                ['dispatch_namespace_outbounds','durable_objects','queues','workers'].some(k => !Array.isArray(refs[k]) || refs[k].length > 0)) {
+              throw new Error('Existing Worker routing/dependencies are unknown or require manual preservation: ' + service);
+            }
+
+            // A verified Worker ID alone does not prove that replacing the deployment's
+            // bindings is safe. Examine metadata only; never log binding values.
+            const settings = (await request('/accounts/' + account + '/workers/scripts/' + encodeURIComponent(service) + '/settings')).result;
+            const bindings = settings?.bindings;
+            if (!Array.isArray(bindings) || bindings.some(b => typeof b?.name !== 'string' || !b.name) ||
+                new Set(bindings.map(b => b.name)).size !== bindings.length) throw new Error('Unknown existing Worker bindings: ' + service);
+            const kv = bindings.find(b => b.name === 'SITES');
+            if (kv?.type !== 'kv_namespace' || kv.namespace_id !== storage) throw new Error('Existing Worker KV binding does not match independently verified storage: ' + service);
+            if (bindings.some(binding => {
+              if (binding.name === 'SITES' && binding.type === 'kv_namespace' && binding.namespace_id === storage) return false;
+              if (binding.type === 'assets' && binding.name === 'ASSETS' && service === 'site-uploader') return false;
+              if (binding.type === 'plain_text' && ['MODE','CONTENT_BASE','ADMIN_BASE'].includes(binding.name) && typeof binding.text === 'string') {
+                return binding.name === 'MODE' && binding.text !== (service === 'site-uploader' ? 'admin' : 'content');
+              }
+              return true;
+            })) throw new Error('Unexpected existing Worker binding; manual preservation required: ' + service);
+            existingByService.set(service, worker);
+          }
+          // For a confirmed existing Worker, scan every independently identified zone in this
+          // account, not just chilu.dev. A zone-scoped token may omit other zones, so compare
+          // the entire returned inventory to an administrator's separately pinned ID set.
+          let routeZones = [zone];
+          if (existingByService.size > 0) {
+            const verifiedZones = (process.env.VERIFIED_ZONE_IDS || '').split(',').map(s => s.trim());
+            if (verifiedZones.some(id => !validId(id)) || new Set(verifiedZones).size !== verifiedZones.length ||
+                !verifiedZones.includes(zone.id)) throw new Error('Set independently verified full account zone IDs before updating any existing Worker');
+            routeZones = await completeList('/zones?account.id=' + account + '&page=1&per_page=100');
+            if (routeZones.some(z => !validId(z?.id) || z.account?.id !== account || typeof z.name !== 'string' || !z.name) ||
+                new Set(routeZones.map(z => z.id)).size !== routeZones.length ||
+                routeZones.length !== verifiedZones.length ||
+                verifiedZones.some(id => !routeZones.some(z => z.id === id)) ||
+                !routeZones.some(z => z.id === zone.id && z.name === zone.name && z.status === zone.status)) {
+              throw new Error('Account zone inventory differs from the independently verified set; stop before changing existing routes');
+            }
+          }
+          for (const routeZone of routeZones) {
+            const routes = await list('/zones/' + routeZone.id + '/workers/routes');
+            for (const route of routes) {
+              if (typeof route?.pattern !== 'string' || !route.pattern ||
+                  (route.script != null && typeof route.script !== 'string')) throw new Error('Unknown Worker route format');
+              const routeHost = route.pattern.replace(/^https?:\/\//i, '').split('/')[0].toLowerCase();
+              if (!/^(?:\*|\*?\.?[a-z0-9-]+(?:\.[a-z0-9-]+)*)$/.test(routeHost)) throw new Error('Unknown Worker route hostname');
+              if (targets.some(t => route.script?.toLowerCase() === t.service)) {
+                throw new Error('Existing normal Worker route uses target service: ' + route.pattern + '; manual preservation required');
+              }
+              if (routeZone.id === zone.id && targets.some(({ hostname }) =>
+                  routeHost === hostname || (routeHost.startsWith('*') && hostname.endsWith(routeHost.slice(1))))) {
+                throw new Error('Existing Worker route may intercept ' + route.pattern + '; manual review required');
+              }
+            }
+          }
           for (const { hostname, service } of targets) {
             const domains = await list('/accounts/' + account + '/workers/domains?hostname=' + encodeURIComponent(hostname));
             const matches = domain => domain?.hostname === hostname && domain?.service === service &&
-              domain?.zone_id === zone.id && domain?.environment === 'production' && domain?.enabled === true;
+              domain?.zone_id === zone.id && domain?.environment === 'production' && domain?.enabled === true &&
+              domain?.previews_enabled === false && validId(domain?.id);
             if (domains.length > 1 || domains.some(domain => !matches(domain))) {
               throw new Error('Existing Custom Domain conflicts with ' + hostname + ' / ' + service);
             }
@@ -113,6 +215,16 @@ jobs:
             if (aliases.length !== domains.length || aliases.some(domain => !matches(domain)) ||
                 (domains.length === 1 && (!domains[0].id || aliases[0]?.id !== domains[0].id))) {
               throw new Error('Existing Worker domains are inconsistent or contain another alias for ' + service);
+            }
+            const worker = existingByService.get(service);
+            if (!worker && domains.length !== 0) throw new Error('Existing Custom Domain has no independently verified Worker ID: ' + hostname);
+            if (worker) {
+              const refs = worker.references.domains;
+              if (refs.length !== domains.length || refs.some(ref => ref?.hostname !== hostname ||
+                  ref?.zone_id !== zone.id || ref?.zone_name !== zone.name || !validId(ref?.id) ||
+                  !domains.some(domain => domain.id === ref.id))) {
+                throw new Error('Existing Worker references contain an additional alias or differ from Custom Domain inventory: ' + service);
+              }
             }
             const records = await list('/zones/' + zone.id + '/dns_records?name.exact=' + encodeURIComponent(hostname) + '&page=1&per_page=100');
             // The API may omit the dashboard's synthetic Worker record. Permit only an
@@ -126,18 +238,9 @@ jobs:
               const wildcard = await list('/zones/' + zone.id + '/dns_records?name.exact=' + encodeURIComponent('*.chilu.dev') + '&page=1&per_page=100');
               if (wildcard.length !== 0) throw new Error('Wildcard DNS may already serve ' + hostname + '; manual review required');
             }
-            const routes = await list('/zones/' + zone.id + '/workers/routes');
-            for (const route of routes) {
-              if (typeof route?.pattern !== 'string' || !route.pattern) throw new Error('Unknown Worker route format');
-              const routeHost = route.pattern.replace(/^https?:\/\//i, '').split('/')[0].toLowerCase();
-              // Cloudflare allows only leading hostname wildcards; unknown forms stop.
-              if (!routeHost || (routeHost.includes('*') && (!routeHost.startsWith('*') || routeHost.slice(1).includes('*')))) throw new Error('Unknown Worker route hostname');
-              if ((routeHost === hostname || (routeHost.startsWith('*') && hostname.endsWith(routeHost.slice(1)))) && route.script !== service)
-                throw new Error('Existing Worker route may intercept ' + hostname + '; manual review required');
-            }
           }
           JS
-          node "$RUNNER_TEMP/chilu-deploy-preflight.mjs"
+          PREFLIGHT_SERVICE='' node "$RUNNER_TEMP/chilu-deploy-preflight.mjs"
           python3 cloudflare/configure.py "$DESTINATION_STORAGE_ID" https://site-uploader-content.chilu.dev --admin-domain site-uploader.chilu.dev --content-domain site-uploader-content.chilu.dev
           python3 - <<'PY'
           import json, os
@@ -162,12 +265,18 @@ jobs:
           VERIFIED_STORAGE_ID: ${{ vars.CHILU_VERIFIED_STORAGE_ID }}
           RELEASE_OPERATION: ${{ inputs.operation }}
           VERIFIED_STORAGE_NAME: ${{ vars.CHILU_VERIFIED_STORAGE_NAME }}
+          VERIFIED_ADMIN_WORKER_ID: ${{ vars.CHILU_VERIFIED_ADMIN_WORKER_ID }}
+          VERIFIED_CONTENT_WORKER_ID: ${{ vars.CHILU_VERIFIED_CONTENT_WORKER_ID }}
+          VERIFIED_ZONE_IDS: ${{ vars.CHILU_VERIFIED_ZONE_IDS }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CHILU_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ inputs.account_id }}
           WRANGLER_SEND_METRICS: 'false'
         run: |
-          node "$RUNNER_TEMP/chilu-deploy-preflight.mjs"
+          PREFLIGHT_SERVICE='' node "$RUNNER_TEMP/chilu-deploy-preflight.mjs"
           npx --yes wrangler@4.171.0 deploy --config cloudflare/wrangler.content.json --keep-vars --message "chilu.dev ${GITHUB_SHA}"
+          # Recheck the administrative service just before publish. The content Worker
+          # may have been newly created above and therefore no longer matches its NEW pin.
+          PREFLIGHT_SERVICE=site-uploader node "$RUNNER_TEMP/chilu-deploy-preflight.mjs"
           npx --yes wrangler@4.171.0 deploy --config cloudflare/wrangler.admin.json --keep-vars --message "chilu.dev ${GITHUB_SHA}"
       - name: Verify published URLs
         if: inputs.operation == 'publish'
