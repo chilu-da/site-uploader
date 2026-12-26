@@ -329,3 +329,25 @@ test('the same pinned preflight runs before dry-run and again before the real de
   assert.equal((workflow.match(/if: inputs\.operation == 'publish'/g) ?? []).length, 2);
   assert.doesNotMatch(workflow, /continue-on-error: true/);
 });
+
+
+test('accept only the observed success envelopes on Worker inventories', async () => {
+  const inventory=Array.from({length:14},(_,i)=>({id:(i+1).toString(16).padStart(32,'0'),name:'unrelated-'+i}));
+  const compact=(n,per)=>({page:1,per_page:per,count:n,total_count:n});
+  const raw=(n,per)=>({errors:null,messages:null,result_info:compact(n,per)});
+  const dom='domain:'+primary.hostname, alias='aliases:'+primary.service;
+  await setup({workers:inventory,responseOverrides:{workers:{data:raw(14,100)},[dom]:{data:raw(0,0)},[alias]:{data:raw(0,0)}}}).run();
+  for(const [key,n,per] of [['workers',14,100],[dom,0,0],[alias,0,0]]) {
+    const fresh=x=>({workers:inventory,responseOverrides:{[key]:{data:{...raw(n,per),...x}}}});
+    for(const wrong of [{errors:undefined},{errors:[{code:10000}]},{errors:{}},{success:false},{messages:[{code:123}]}])
+      await rejects(fresh(wrong),/preflight failed/);
+    for(const patch of [{page:2},{count:n+1},{total_count:n+1},{total_pages:3},{per_page:-1},{per_page:'100'},{cursor:'more'},{next_cursor:'more'},{cursors:{after:'more'}},{unexpected_paging:1}])
+      await rejects(fresh({result_info:{...compact(n,per),...patch}}),/Incomplete or ambiguous/);
+    await rejects(fresh({result_info:undefined}),/Incomplete or ambiguous/);
+  }
+  for(const key of ['kv','zones','routes','dns:'+primary.hostname,'wildcard']) {
+    await rejects({responseOverrides:{[key]:{data:{errors:null,messages:null}}}},/preflight failed/);
+  }
+  await rejects({responseOverrides:{workers:{data:raw(0,0)}}},/Incomplete or ambiguous/);
+  await rejects({responseOverrides:{zones:{data:{result_info:compact(1,50)}}}},/Incomplete or ambiguous/);
+});
