@@ -48,3 +48,12 @@ test('old admin content with the expected title, or stale JS/CSS/favicon, never 
     await assert.rejects(()=>verifyAdmin(server((u,r)=>u.pathname===path?new Response(body,{headers:{'content-type':types[path]}}):r)),/response bytes differ/);
   }
 });
+
+test('canonical generated home has one visible text-only main H1, no app logo or global navigation',()=>{
+  const home = readFileSync(new URL('../web/index.html',import.meta.url),'utf8');
+  assert.equal((home.match(/<h1\b/g)||[]).length,1);
+  assert.match(home,/<main class="uploader-shell">\s*<h1 class="mb-6 text-2xl font-semibold tracking-tight">サイトアップローダー<\/h1>/);
+  assert.equal(/<h1[^>]*>[^<]*<(?:img|svg)\b/.test(home),false);
+  assert.equal(/<(?:header|nav)\b/.test(home),false);
+  assert.match(home,/<link rel="icon" type="image\/svg\+xml" href="\/favicon.svg"\/?>/);
+});

@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const workflow = readFileSync(new URL('../.github/workflows/deploy-chilu-dev.yml', import.meta.url), 'utf8');
+// Keep existing first-publication logic under precisely its original test suite.
+const wholeWorkflow = readFileSync(new URL('../.github/workflows/deploy-chilu-dev.yml', import.meta.url), 'utf8');
+const workflow = wholeWorkflow.split('\n  update-admin:')[0];
+assert.match(workflow,/if: github.ref == 'refs\/heads\/main' && \(inputs.operation == 'preflight' \|\| inputs.operation == 'publish'\)/);
 const script = workflow.match(/cat > "\$RUNNER_TEMP\/chilu-deploy-preflight\.mjs" <<'JS'\n([\s\S]*?)\n {10}JS/);
 assert.ok(script, 'Extract the actual preflight shell heredoc');
 const program = script[1].split('\n').map(line => line.slice(10)).join('\n')

@@ -13,7 +13,7 @@ function Icon({name}:{name:keyof typeof icons}) {
 }
 function Page(){return <html lang="ja"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="color-scheme" content="dark light"/><meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"/><meta name="theme-color" content="#1F2021"/><title>サイトアップローダー</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"/><link rel="stylesheet" href="/style.css"/><script src="/app.js" defer/></head><body>
 <main className="uploader-shell">
-<h1 className="sr-only">サイトアップローダー</h1>
+<h1 className="mb-6 text-2xl font-semibold tracking-tight">サイトアップローダー</h1>
 <section aria-label="アップロード"><Card className="gap-0 overflow-hidden py-0 rounded-2xl shadow-none"><div className="upload-layout">
 <div id="drop" className="dropzone"><UploadSimple className="drop-icon" size={36} weight="regular" aria-hidden="true"/><strong className="mt-3 text-lg font-semibold">ファイルをドロップ</strong><span id="size-limit" className="mt-1 text-sm text-muted-foreground">HTML / ZIP</span><Button asChild className="picker mt-5"><label htmlFor="file">ファイルを選ぶ</label></Button><input className="sr-only" id="file" type="file" accept=".html,.htm,.zip" aria-label="公開するファイルを選ぶ"/></div>
 <div className="flex min-w-0 flex-col justify-center gap-6"><div><label htmlFor="days" className="block font-semibold">公開期間</label><div className="mt-3 flex flex-wrap items-center gap-2"><Input id="days" type="number" defaultValue="7" min="1" max="100" inputMode="numeric" className="h-10 w-24 bg-background text-base tabular-nums" aria-describedby="days-hint"/><span>日</span><small id="days-hint" className="text-muted-foreground">1〜100日</small></div>

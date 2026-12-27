@@ -3,11 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: 'Read-only preflight by default; publish requires explicit selection'
+        description: 'Read-only preflight by default; first publish and existing admin update are separate operations'
         required: true
         default: preflight
         type: choice
-        options: [preflight, publish]
+        options: [preflight, publish, admin-update-check, admin-update]
       account_id:
         description: 'Cloudflare account ID that owns chilu.dev'
         required: true
@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (inputs.operation == 'preflight' || inputs.operation == 'publish')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -293,4 +293,87 @@ jobs:
           npx --yes wrangler@4.171.0 deploy --config cloudflare/wrangler.admin.json --keep-vars --message "chilu.dev ${GITHUB_SHA}"
       - name: Verify deployed administrative build and content endpoint
         if: inputs.operation == 'publish'
+        run: node scripts/chilu-release-smoke.mjs all
+
+  update-admin:
+    if: github.repository == 'chilu-da/site-uploader' && github.ref == 'refs/heads/main' && (inputs.operation == 'admin-update-check' || inputs.operation == 'admin-update')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm test
+      - run: node --test test/deploy-chilu-dev.test.mjs test/admin-update-guard.test.mjs
+      - run: python -m unittest -v test_uploader
+      - run: npm ci --prefix ui && npm run build --prefix ui
+      - run: node --test test/release-smoke.test.mjs
+      - name: Verify both existing Workers, domains, DNS records and shared KV (GET only)
+        env:
+          DESTINATION_ACCOUNT_ID: ${{ inputs.account_id }}
+          DESTINATION_STORAGE_ID: ${{ inputs.storage_id }}
+          VERIFIED_ACCOUNT_ID: ${{ vars.CHILU_VERIFIED_ACCOUNT_ID }}
+          VERIFIED_STORAGE_ID: ${{ vars.CHILU_VERIFIED_STORAGE_ID }}
+          RELEASE_OPERATION: ${{ inputs.operation }}
+          VERIFIED_STORAGE_NAME: ${{ vars.CHILU_VERIFIED_STORAGE_NAME }}
+          VERIFIED_ADMIN_WORKER_ID: ${{ vars.CHILU_VERIFIED_ADMIN_WORKER_ID }}
+          VERIFIED_CONTENT_WORKER_ID: ${{ vars.CHILU_VERIFIED_CONTENT_WORKER_ID }}
+          VERIFIED_ZONE_IDS: ${{ vars.CHILU_VERIFIED_ZONE_IDS }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CHILU_DEPLOY_TOKEN }}
+        run: node scripts/chilu-admin-update-guard.mjs before
+      - name: Generate and validate administrative bundle only (local dry-run)
+        env:
+          DESTINATION_ACCOUNT_ID: ${{ inputs.account_id }}
+          DESTINATION_STORAGE_ID: ${{ inputs.storage_id }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          python3 cloudflare/configure.py "$DESTINATION_STORAGE_ID" https://site-uploader-content.chilu.dev --admin-domain site-uploader.chilu.dev --content-domain site-uploader-content.chilu.dev
+          python3 - <<'PYTHON'
+          import json, os
+          from pathlib import Path
+          p=Path('cloudflare/wrangler.admin.json')
+          cfg=json.loads(p.read_text())
+          cfg['account_id']=os.environ['DESTINATION_ACCOUNT_ID']
+          cfg['workers_dev']=False
+          p.write_text(json.dumps(cfg,indent=2)+'\n')
+          PYTHON
+          node scripts/chilu-admin-update-guard.mjs config
+          npx --yes wrangler@4.171.0 deploy --config cloudflare/wrangler.admin.json --dry-run
+      - name: Update only the pinned existing administrative Worker
+        if: inputs.operation == 'admin-update'
+        env:
+          DESTINATION_ACCOUNT_ID: ${{ inputs.account_id }}
+          DESTINATION_STORAGE_ID: ${{ inputs.storage_id }}
+          VERIFIED_ACCOUNT_ID: ${{ vars.CHILU_VERIFIED_ACCOUNT_ID }}
+          VERIFIED_STORAGE_ID: ${{ vars.CHILU_VERIFIED_STORAGE_ID }}
+          RELEASE_OPERATION: ${{ inputs.operation }}
+          VERIFIED_STORAGE_NAME: ${{ vars.CHILU_VERIFIED_STORAGE_NAME }}
+          VERIFIED_ADMIN_WORKER_ID: ${{ vars.CHILU_VERIFIED_ADMIN_WORKER_ID }}
+          VERIFIED_CONTENT_WORKER_ID: ${{ vars.CHILU_VERIFIED_CONTENT_WORKER_ID }}
+          VERIFIED_ZONE_IDS: ${{ vars.CHILU_VERIFIED_ZONE_IDS }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CHILU_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ inputs.account_id }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          node scripts/chilu-admin-update-guard.mjs config
+          node scripts/chilu-admin-update-guard.mjs before
+          set -o pipefail
+          npx --yes wrangler@4.171.0 deploy --config cloudflare/wrangler.admin.json --keep-vars --message "chilu.dev ${GITHUB_SHA}" | tee "$RUNNER_TEMP/uploader-admin-deploy.log"
+          version="$(node --input-type=module - "$RUNNER_TEMP/uploader-admin-deploy.log" <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const lines=readFileSync(process.argv[2],'utf8').replace(/\x1b\[[0-9;]*m/g,'').split(/\r?\n/);
+          const ids=lines.map(l=>l.trim().match(/^Current Version ID: ([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/)?.[1]).filter(Boolean);
+          if(ids.length!==1) throw new Error('Could not prove exact newly deployed administrative version; do not retry deployment');
+          process.stdout.write(ids[0]);
+          NODE
+          )"
+          UPLOADER_EXPECTED_VERSION="$version" node scripts/chilu-admin-update-guard.mjs after
+      - name: Verify updated exact administrative build and unchanged content endpoint (GET only)
+        if: inputs.operation == 'admin-update'
         run: node scripts/chilu-release-smoke.mjs all

@@ -36,6 +36,13 @@ const {spawn}=require('node:child_process'), fs=require('node:fs'),os=require('n
  assert.equal(await page.getByRole('button',{name:/テーマ|外観|モード/}).count(),0);
  await page.emulateMedia({colorScheme:'light'});
  assert.deepEqual(await bodyColors(),['rgb(31, 32, 33)','rgb(255, 255, 255)','light']);
+ const title=page.getByRole('heading',{level:1,name:'サイトアップローダー',exact:true});
+ assert.equal(await title.count(),1);assert.equal(await title.isVisible(),true);
+ const heading=await title.evaluate(el=>{const s=getComputedStyle(el);const r=el.getBoundingClientRect();return {text:el.textContent,parent:el.parentElement.tagName,first:el===el.parentElement.firstElementChild,position:s.position,fontSize:parseFloat(s.fontSize),height:r.height,logo:el.querySelector('img,svg')!==null};});
+ assert.deepEqual({text:heading.text,parent:heading.parent,first:heading.first,position:heading.position,logo:heading.logo},{text:'サイトアップローダー',parent:'MAIN',first:true,position:'static',logo:false});
+ assert.ok(heading.height>=24&&heading.fontSize>=24);assert.equal(await q('main > header, nav').count(),0);
+ for (const scheme of ['dark','light']) {await page.emulateMedia({colorScheme:scheme});const [fg,bg]=await title.evaluate(el=>[getComputedStyle(el).color,getComputedStyle(document.body).backgroundColor]);assert.ok(contrast(fg,bg)>=4.5);}
+ msg('single normal-flow visible title, no logo or fixed navigation, readable in both themes');
  msg('automatic dark/light palette, contrast, favicon and no theme switch');
  await verifyPrimary('.picker');await verifyPrimary('[data-days="7"]');
  await q('[data-days="14"]').click();await verifyPrimary('[data-days="14"]',true);
@@ -61,7 +68,7 @@ const {spawn}=require('node:child_process'), fs=require('node:fs'),os=require('n
  await page.route('**/api/sites?**',route=>route.abort('failed'));await q('#file').setInputFiles({name:'network.html',mimeType:'text/html',buffer:Buffer.from('fixture')});await q('#publish').click();await page.getByText(/公開結果を確認できませんでした/).waitFor();assert.equal(await q('#publish').isDisabled(),true);msg('ambiguous request cannot double-submit');
  await page.route('**/api/sites',route=>route.fulfill({status:503,body:'unavailable'}));await q('#refresh').click();await page.getByText(/公開したサイトを読み込めません/).waitFor();msg('list read failure is not an empty result');
  await page.unroute('**/api/sites');await q('#refresh').click();await page.getByText('このブラウザで公開したサイトはありません。').waitFor();
- for(const w of [320,390,820,1280]) {await page.setViewportSize({width:w,height:840}); let ok=await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);assert.ok(ok,'horizontal scrolling at '+w);}
+ for(const w of [320,390,820,1280]) {await page.setViewportSize({width:w,height:840}); let ok=await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);assert.ok(ok,'horizontal scrolling at '+w);assert.equal(await title.isVisible(),true);}
  await page.setViewportSize({width:1200,height:850}); await page.reload(); await page.getByText(/HTML \/ ZIP.*100 MB/).waitFor();await page.screenshot({path:path.join(d,'desktop.png'),fullPage:true});
  assert.deepEqual(errors,[]);msg('320/390/820/1280 px, zero JS errors');
  }finally{if(browser)await browser.close();srv.kill();fs.rmSync(d,{recursive:true,force:true});}
