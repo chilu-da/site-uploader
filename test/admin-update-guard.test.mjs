@@ -120,6 +120,7 @@ for(const [name,change] of [
  ['DNS locked unexpected',f=>f.replies.get(paths.dns(admin)).result[0].locked=false],
  ['content revision changed',f=>f.replies.get(paths.deploy(content)).result.deployments[0].versions[0].version_id=nextAdmin],
  ['admin prior revision changed',f=>f.replies.get(paths.deploy(admin)).result.deployments[0].versions[0].version_id=nextAdmin],
+ ['retired approved admin revision no longer active',f=>f.replies.get(paths.deploy(admin)).result.deployments[0].versions[0].version_id='576704da-c8a8-4d99-8f85-93afd1096059'],
  ['partial traffic',f=>f.replies.get(paths.deploy(content)).result.deployments[0].versions[0].percentage=50],
  ['API conventional null errors',f=>f.replies.get(paths.dns(admin)).errors=null],
  ['API invalid success',f=>f.replies.get(paths.domain(content)).success=false],
