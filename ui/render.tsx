@@ -11,7 +11,7 @@ function Icon({name}:{name:keyof typeof icons}) {
   const Glyph = icons[name];
   return <Glyph size={18} weight="regular" aria-hidden="true"/>;
 }
-function Page(){return <html lang="ja"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="color-scheme" content="dark light"/><meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"/><meta name="theme-color" content="#1F2021"/><title>サイトアップローダー</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"/><link rel="stylesheet" href="/style.css"/><script src="/app.js" defer/></head><body>
+function Page(){return <html lang="ja"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="color-scheme" content="dark"/><meta name="theme-color" content="#1F2021"/><title>サイトアップローダー</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"/><link rel="stylesheet" href="/style.css"/><script src="/app.js" defer/></head><body>
 <main className="uploader-shell">
 <h1 className="mb-6 text-2xl font-semibold tracking-tight">サイトアップローダー</h1>
 <section aria-label="アップロード"><Card className="gap-0 overflow-hidden py-0 rounded-2xl shadow-none"><div className="upload-layout">

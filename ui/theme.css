@@ -1,4 +1,5 @@
 @import "tailwindcss" source(none);
+@custom-variant dark (&);
 @source "./render.tsx";
 @source "./components";
 /* Same-origin subset for interface glyphs; arbitrary board and file names can use system fallback. */
@@ -17,20 +18,8 @@
   --color-result-border: #535F69;
 }
 :root {color-scheme:dark;}
-/* Explicit light preference is the only override; older or unknown clients remain dark. */
-@media (prefers-color-scheme: light) {
-  :root {
-    color-scheme:light;
-    --color-background: #FFFFFF; --color-foreground: #1F2021;
-    --color-card: #FFFFFF; --color-card-foreground: #1F2021;
-    --color-primary-border: #174E82; --color-primary-ink: #174E82; --color-primary-wash: #F2F7FC;
-    --color-secondary: #F1F2F2; --color-secondary-foreground: #323436;
-    --color-muted-foreground: #616466; --color-accent: #EAF3FB; --color-accent-foreground: #174E82;
-    --color-ring: #2469A7; --color-destructive: #a43240; --color-destructive-foreground: #FFFFFF; --color-input: #797D80; --color-border: #DADCDD;
-    --color-error-ink: #862333; --color-error-wash: #FFF4F5; --color-error-border: #EFC4CB;
-    --color-result-border: #C0D8EE;
-  }
-}
+
+
 @layer base {
   *, ::before, ::after { border-color: var(--color-border); }
   body {background:var(--color-background); color:var(--color-foreground); font-family:var(--font-sans); line-height:1.6;}
