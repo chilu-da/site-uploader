@@ -6,7 +6,7 @@ import {verifyContent, verifyAdmin, verifyAll} from '../scripts/chilu-release-sm
 
 const admin = 'https://site-uploader.chilu.dev';
 const content = 'https://site-uploader-content.chilu.dev';
-const types = {'/':'text/html','/app.js':'application/javascript','/style.css':'text/css','/favicon.svg':'image/svg+xml'};
+const types = {'/':'text/html','/app.js':'application/javascript','/style.css':'text/css','/favicon.svg':'image/svg+xml','/favicon.ico':'image/x-icon','/apple-touch-icon.png':'image/png','/favicon-3e256e4c7d-16.png':'image/png','/favicon-3e256e4c7d-32.png':'image/png','/favicon-3e256e4c7d-64.png':'image/png','/favicon-3e256e4c7d-128.png':'image/png'};
 const server = change => async (url, options) => {
   assert.equal(options.method,'GET');
   assert.equal(options.redirect,'error');
@@ -38,9 +38,9 @@ test('appropriate content 404 status and correct admin back link/bytes are requi
 });
 test('admin verification compares the exact build HTML, CSS, JS, and favicon bytes',async()=>{
   const calls=[];
-  await verifyAll(server((u,r)=>{calls.push([u.origin,u.pathname]);return r;}));
-  assert.equal(calls.length,6);
-  assert.deepEqual(calls.filter(([origin])=>origin===admin).map(([,p])=>p),['/','/style.css','/app.js','/favicon.svg']);
+  await verifyAll(server((u,r)=>{calls.push([u.origin,u.pathname+u.search]);return r;}));
+  assert.equal(calls.length,14);
+  assert.deepEqual(calls.filter(([origin])=>origin===admin).map(([,p])=>p),["/","/style.css","/app.js","/favicon.svg","/favicon.ico?v=3e256e4c7d","/favicon-3e256e4c7d-16.png","/favicon-3e256e4c7d-32.png","/favicon-3e256e4c7d-64.png","/favicon-3e256e4c7d-128.png","/apple-touch-icon.png?v=3e256e4c7d","/favicon.ico","/apple-touch-icon.png"]);
 });
 test('old admin content with the expected title, or stale JS/CSS/favicon, never passes',async()=>{
   for (const path of Object.keys(types)) {
@@ -49,6 +49,11 @@ test('old admin content with the expected title, or stale JS/CSS/favicon, never 
   }
 });
 
+test('admin verification rejects HTML or wrong MIME served as any compatibility favicon',async()=>{
+  for(const path of Object.keys(types).filter(path=>path.endsWith('.png')||path.endsWith('.ico'))){
+    await assert.rejects(()=>verifyAdmin(server((u,r)=>u.pathname===path?new Response('not an image',{headers:{'content-type':'text/html'}}):r)),/Unexpected deployed status\/content type/);
+  }
+});
 test('canonical generated home has one visible text-only main H1, no app logo or global navigation',()=>{
   const home = readFileSync(new URL('../web/index.html',import.meta.url),'utf8');
   assert.equal((home.match(/<h1\b/g)||[]).length,1);
