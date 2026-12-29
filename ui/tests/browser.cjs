@@ -32,7 +32,7 @@ const {spawn}=require('node:child_process'), fs=require('node:fs'),os=require('n
   const [fg,bg]=await buttonStyle(selector);
   assert.ok(contrast(fg,bg)>=4.5,'dark contrast '+selector);
  }
- assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'),'/favicon.svg');
+ assert.equal(await page.locator('link[rel="icon"][type="image/svg+xml"]').getAttribute('href'),'/favicon-9a962838b5.svg');
  assert.equal(await page.getByRole('button',{name:/テーマ|外観|モード/}).count(),0);
  await page.emulateMedia({colorScheme:'light'});
  assert.deepEqual(await bodyColors(),['rgb(31, 32, 33)','rgb(255, 255, 255)','light']);

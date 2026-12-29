@@ -56,20 +56,22 @@ export async function verifyAdmin(fetchImpl = fetch) {
   const assets = [
     ['/style.css', /^text\/css\b/i],
     ['/app.js', /^(?:text|application)\/javascript\b/i],
-    ['/favicon.svg', /^image\/svg\+xml\b/i],
+    ['/favicon-9a962838b5.svg', /^image\/svg\+xml\b/i],
   ];
   const iconLinks = [
-    ['/favicon.ico?v=3e256e4c7d', /^image\/(?:x-icon|vnd\.microsoft\.icon)\b/i],
-    ['/favicon-3e256e4c7d-16.png', /^image\/png\b/i],
-    ['/favicon-3e256e4c7d-32.png', /^image\/png\b/i],
-    ['/favicon-3e256e4c7d-64.png', /^image\/png\b/i],
-    ['/favicon-3e256e4c7d-128.png', /^image\/png\b/i],
-    ['/apple-touch-icon.png?v=3e256e4c7d', /^image\/png\b/i],
+    ['/favicon-9a962838b5.ico', /^image\/(?:x-icon|vnd\.microsoft\.icon)\b/i],
+    ['/favicon-9a962838b5-16.png', /^image\/png\b/i],
+    ['/favicon-9a962838b5-32.png', /^image\/png\b/i],
+    ['/favicon-9a962838b5-64.png', /^image\/png\b/i],
+    ['/favicon-9a962838b5-128.png', /^image\/png\b/i],
+    ['/apple-touch-icon-9a962838b5.png', /^image\/png\b/i],
   ];
   for (const [asset] of [...assets,...iconLinks]) {
     if (!html.includes('"' + asset + '"')) throw new Error('Required asset link missing from built home: ' + asset);
   }
-  const checks = [...assets,...iconLinks,['/favicon.ico', /^image\/(?:x-icon|vnd\.microsoft\.icon)\b/i],['/apple-touch-icon.png', /^image\/png\b/i]];
+  // Old fingerprinted PNGs remain valid for persisted Safari tabs and home-screen caches.
+  const legacyPngs = [16,32,64,128].map(size => ['/favicon-3e256e4c7d-' + size + '.png', /^image\/png\b/i]);
+  const checks = [...assets,...iconLinks,...legacyPngs,['/favicon.svg', /^image\/svg\+xml\b/i],['/favicon.ico', /^image\/(?:x-icon|vnd\.microsoft\.icon)\b/i],['/apple-touch-icon.png', /^image\/png\b/i]];
   await compareResponse(fetchImpl, new URL('/', adminOrigin), built, 200, /^text\/html\b/i);
   for (const [path, type] of checks) {
     const expected = readFileSync(new URL('../web' + new URL(path, adminOrigin).pathname, import.meta.url));

@@ -273,6 +273,8 @@ class Admin(Base):
             if not owner or not self.can_write(): return self.json(400, {'error':'ページを開き直してください。'})
             return self.json(200, {'sites':self.server.store.list(owner), 'maxUpload':MAX_UPLOAD, 'subdomain':bool(self.server.store.url_template), 'publicBase':self.server.store.base_url})
         files = {'/':'index.html', '/index.html':'index.html', '/style.css':'style.css', '/app.js':'app.js', '/brand.svg':'brand.svg', '/favicon.svg':'favicon.svg', '/ui-jp.woff':'ui-jp.woff'}
+        if re.fullmatch(r'/(?:favicon(?:-[0-9a-f]{10})?\.(?:svg|ico)|favicon-[0-9a-f]{10}-(?:16|32|64|128)\.png|apple-touch-icon(?:-[0-9a-f]{10})?\.png)', path):
+            files[path] = path[1:]
         if path in files:
             return self.file(WEB / files[path], {'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'", 'X-Frame-Options':'DENY'})
         self.json(404, {'error':'ページが見つかりません。'})
