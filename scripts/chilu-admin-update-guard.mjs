@@ -5,7 +5,7 @@ const account='7f8c51064926b430c21ea0198dd7782b';
 const zone='acf425b3fd4eca77ab7871dc6b473ad7';
 const kv='b9d326d20dda4b45a7cd8633e478784a';
 export const targets=[
-  {name:'site-uploader',host:'site-uploader.chilu.dev',id:'76be46e00d9149fc8b881ce7ac78e7c2',role:'admin',domainId:'7b90c688effa96da23fe20e2a305b9181371154a',dnsId:'fd003f23a4c59ccdf565bb4f9ab06755',version:'c7092b11-a152-495d-a87e-648e465daab9'},
+  {name:'site-uploader',host:'site-uploader.chilu.dev',id:'76be46e00d9149fc8b881ce7ac78e7c2',role:'admin',domainId:'7b90c688effa96da23fe20e2a305b9181371154a',dnsId:'fd003f23a4c59ccdf565bb4f9ab06755',version:'1dfc5505-37a3-417e-8e9e-427e8d21c6b3'},
   {name:'site-uploader-content',host:'site-uploader-content.chilu.dev',id:'117dd227e1c241a9be446cefc7a998a9',role:'content',domainId:'816576bf0e172bdba4f42b7b3294aff1a4694d44',dnsId:'ead469f823d181a2e44d4c617a40ce05',version:'d01b1701-4bf1-41bd-a762-5704c41c414f'},
 ];
 export async function verifyExistingUploader(env, fetchImpl=fetch, phase='before') {

@@ -42,7 +42,7 @@
   .dropzone {@apply relative flex min-w-0 flex-col items-center justify-center rounded-xl border border-dashed px-3 py-6 text-center;min-height:16rem;border-color:var(--color-ring);background-color:var(--color-primary-wash);}
   .dropzone.dragging {background:var(--color-accent);outline:2px solid var(--color-ring);outline-offset:-2px;}
   .dropzone:has(#file:focus-visible) .picker {outline:2px solid var(--color-ring);outline-offset:3px;}
-  .drop-icon {display:block;color:var(--color-primary-ink);}
+  .drop-icon {display:block;color:var(--color-primary);}
   .presets {@apply mt-3 flex flex-wrap gap-1.5;}
   .presets button {@apply h-8 shadow-none;min-width:2.4rem;padding:0 .55rem;font-variant-numeric:tabular-nums;}
 
